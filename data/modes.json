@@ -1,0 +1,4 @@
+[
+  {"id":"defi-chrono","name":"Défi chrono","emo":"⏱️","desc":"15 questions difficiles, 15 s chacune","cats":["*"],"fetes":[],"lvls":["3","4"],"n":15,"t":15,"on":true},
+  {"id":"special-rabbeim","name":"Spécial Rabbeim","emo":"👑","desc":"Les 7 Rabbeim, niveaux moyen à expert","cats":["Les 7 Rabbeim"],"fetes":[],"lvls":["2","3","4"],"n":10,"t":0,"on":true}
+]
