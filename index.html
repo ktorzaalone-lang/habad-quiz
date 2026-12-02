@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="770 Quiz">
 <meta name="theme-color" content="#110d09">
-<meta name="description" content="770 Habad Quiz : 2000 questions sur les Rabbeim, la 'hassidout, les minhaguim et l'histoire de Habad.">
+<meta name="description" content="770 Habad Quiz : 1500 questions sur les Rabbeim, la 'hassidout, les minhaguim et l'histoire de Habad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@700&family=Frank+Ruhl+Libre:wght@700;900&family=Playfair+Display:ital,wght@1,900&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -189,6 +189,17 @@ input.code{text-transform:uppercase;letter-spacing:.35em;font-weight:700;text-al
 .mode:hover{border-color:rgba(227,178,91,.6);transform:translateY(-2px)}
 .mode:active{transform:scale(.98)}
 .mode.hot .ic{background:color-mix(in srgb,var(--l4) 25%,var(--surface-2));color:#ff9d8f}
+.mode .ic.emo{font-size:1.35rem;line-height:1}
+.mode.custom{border-color:color-mix(in srgb,var(--c,var(--gold)) 45%,var(--line))}
+.admin-link{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted)}
+.online-count{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:1.15rem}
+.live{width:10px;height:10px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent);animation:live 1.6s infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+.searching{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:30px 0}
+.radar{width:96px;height:96px;border-radius:50%;border:2px solid color-mix(in srgb,var(--gold) 50%,transparent);position:relative;overflow:hidden}
+.radar::after{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,color-mix(in srgb,var(--gold) 55%,transparent),transparent 30%);animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.countdown{font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold)}
 .daily{appearance:none;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:var(--r);
   border:1px dashed rgba(227,178,91,.55);background:rgba(33,26,19,.85);backdrop-filter:blur(6px);transition:border-color .2s}
 .daily:hover{border-color:var(--gold)}
@@ -458,14 +469,15 @@ const ICON = {
   stats:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
   redo:'<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/>',
   expert:'<path d="M12 2l2.4 5 5.6.8-4 3.9 1 5.5L12 14.6 7 17.2l1-5.5-4-3.9 5.6-.8z"/><path d="M8 22h8"/>',
-  chev:'<path d="M9 6l6 6-6 6"/>'
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  online:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'
 };
 let lastScreen = null;
 let KEYS = null;   // raccourcis clavier de l'écran en cours
 function screenKey(){ const el = app.querySelector(".qtext, h2, h1, .loading"); return el ? el.textContent : ""; }
 function render(...nodes){
   KEYS = null;
-  app.replaceChildren(...nodes);
+  app.replaceChildren(...nodes.filter(n => n != null && n !== false));
   document.body.classList.toggle("home", !!app.querySelector(".brand"));
   // on ne rejoue le fondu et le retour en haut que si l'écran change vraiment (pas à chaque seconde du minuteur)
   const key = screenKey();
@@ -670,6 +682,25 @@ function dailyId(){
   let hsh = 0; for(const c of today()) hsh = (hsh*31 + c.charCodeAt(0)) >>> 0;
   return all[hsh % all.length];
 }
+/* modes créés depuis l'espace admin : data/modes.json */
+let MODES = [];
+function modeIds(m){
+  const lv = (m.lvls && m.lvls.length) ? m.lvls : ["1","2","3","4"];
+  const cats = m.cats || ["*"], fetes = m.fetes || [];
+  const out = [];
+  Q.forEach((q,i)=>{
+    if(!lv.includes(q[4])) return;
+    if(q[7]==="fete"){ if(fetes.includes("*") || fetes.includes(q[5])) out.push(i); }
+    else if(cats.includes("*") || cats.includes(q[5])) out.push(i);
+  });
+  return pickBalanced(out, Math.max(1, Math.min(50, Number(m.n)||10)));
+}
+function customModeCard(m){
+  const b = h("button",{class:"mode custom",onclick:()=>startSolo(modeIds(m), m.name, {t:Number(m.t)||0})},
+    h("div",{class:"ic emo"}, m.emo || "⭐"), h("b",null,m.name), h("span",null,m.desc || `${Number(m.n)||10} questions`));
+  if(m.color) b.style.setProperty("--c", m.color);
+  return b;
+}
 function modeCard(icon, title, sub, onclick, cls){
   return h("button",{class:"mode"+(cls?" "+cls:""),onclick}, h("div",{class:"ic"},svg(icon)), h("b",null,title), h("span",null,sub));
 }
@@ -691,9 +722,11 @@ function home(){
       h("div",{class:"stack"},
         h("div",{class:"modes"},
           modeCard(ICON.solo, "Solo", "Niveau et thème au choix", ()=>soloSetup()),
-          modeCard(ICON.fete, "Fêtes", "Tichri, 'Hanouka, Pessa'h, Chavouot", ()=>feteSetup()),
+          modeCard(ICON.fete, "Fêtes", "Tichri, 'Hanouka, Pessa'h, Chavouot, Pourim", ()=>feteSetup()),
           modeCard(ICON.expert, "Défi Expert", "10 questions difficiles", ()=>startSolo(expertIds(10),"Défi Expert"), "hot"),
-          modeCard(ICON.multi, "Multijoueur", "Salon avec un code", multiHome),
+          modeCard(ICON.online, "En ligne", "Contre des joueurs connectés", onlineHome, "hot"),
+          modeCard(ICON.multi, "Multijoueur", "Salon privé avec un code", multiHome),
+          ...MODES.filter(m=>m && m.on!==false && m.name).map(m=>customModeCard(m)),
           mistakes ? modeCard(ICON.redo, "Mes erreurs", `${mistakes} à retravailler`, ()=>startSolo(shuffle(Object.keys(progress).filter(k=>progress[k][2]===0).map(Number)).slice(0,20),"Mes erreurs")) : null,
           modeCard(ICON.stats, "Progression", "Mes résultats par thème", statsScreen)),
         dq ? h("button",{class:"daily",onclick:()=>{ store.set("hq_daily", today()); startSolo([did],"Question du jour"); }},
@@ -701,7 +734,8 @@ function home(){
           h("b",null, dq[0]),
           h("small",null, (LEVELS[dq[4]]||"") + " · " + dq[5])) : null)),
     h("div",{class:"spacer"}),
-    h("p",{class:"muted small center-txt"},"Progression enregistrée sur cet appareil · fonctionne hors connexion")
+    h("p",{class:"muted small center-txt"},"Progression enregistrée sur cet appareil · fonctionne hors connexion"),
+    h("p",{class:"small center-txt"}, h("a",{href:"admin.html",class:"admin-link"},"Espace admin"))
   );
 }
 
@@ -765,7 +799,12 @@ const FETES = [
     {v:"Sim'hat Torah", emo:"💃", name:"Sim'hat Torah", d:"Les Hakafot et la joie de la Torah"}]},
   {v:"'Hanouka", emo:"🕎", d:"Les lumières, la 'hanoukia et les campagnes du Rabbi", c:"var(--l3)"},
   {v:"Pessa'h", emo:"🫓", d:"Le Séder, la matsa chmoura et le repas du Machia'h", c:"var(--l1)"},
-  {v:"Chavouot", emo:"📜", d:"Le don de la Torah et les enfants au 10 Commandements", c:"var(--gold)"}
+  {v:"Chavouot", emo:"📜", d:"Le don de la Torah et les enfants au 10 Commandements", c:"var(--gold)"},
+  {v:"Pourim", emo:"🎭", d:"La Meguila, le mois d'Adar et Pourim chez Habad", c:"var(--l4)", subs:[
+    {v:"*", emo:"🎉", name:"Pourim en général", d:"Toutes les questions de Pourim mélangées"},
+    {v:"Meguila & mitsvot", emo:"📜", name:"La Meguila et les mitsvot", d:"Les 4 mitsvot, la lecture et les coutumes"},
+    {v:"Adar", emo:"🌙", name:"Adar et le jeûne d'Esther", d:"La joie d'Adar, Pourim Katan, la Ma'hatsit Hachékel"},
+    {v:"Habad", emo:"🕯️", name:"Pourim chez Habad", d:"Le Rabbi, les Rabbeim et Mivtsa Pourim"}]}
 ];
 const FETE_LEVELS = [
   {v:"1", name:"Facile", d:"Pour les enfants et ceux qui découvrent", c:"var(--l1)"},
@@ -869,7 +908,8 @@ function floatPts(el, txt){
 }
 document.addEventListener("keydown", e => { if(KEYS && !e.metaKey && !e.ctrlKey && !e.altKey) KEYS(e); });
 
-function startSolo(ids, title){
+function startSolo(ids, title, opt){
+  opt = opt || {};
   if(!ids.length){ toast("Aucune question pour ces choix."); return; }
   const answers = []; let i = 0, score = 0, streak = 0, best = 0;
   const xpStart = XP, rankStart = rankOf(XP);
@@ -881,35 +921,48 @@ function startSolo(ids, title){
     const order = shuffle([0,1,2,3]);
     const fbWrap = h("div",{class:"stack"});
     let answered = false;
-    const v = questionView(id, order, {index:i, total:ids.length, hud:hudEl(), onAnswer:(k)=>{
+    const tEl = opt.t ? h("span",{class:"timer"}, opt.t+" s") : null;
+    function answerTimeout(){ onAns(-1); }
+    const onAns = (k)=>{
       if(answered) return; answered = true;
-      const ok = order[k] === q[2];
+      if(tEl) tEl.textContent = "";
+      const ok = k >= 0 && order[k] === q[2];
       [...v.opts.children].forEach((b,j)=>{ b.disabled = true; if(order[j]===q[2]) b.classList.add("ok"); });
-      const picked = v.opts.children[k];
+      const picked = k >= 0 ? v.opts.children[k] : null;
       let gain = 0;
       if(ok){
         streak++; best = Math.max(best, streak);
         gain = (LEVEL_POINTS[q[4]]||10) + (streak>=3 ? 5 : 0);
         score += gain; XP += gain; store.set("hq_xp", XP);
         burst(picked); floatPts(picked, "+"+gain);
-      } else { streak = 0; picked.classList.add("ko","shake"); }
+      } else { streak = 0; if(picked) picked.classList.add("ko","shake"); }
       if(best > BEST_STREAK){ BEST_STREAK = best; store.set("hq_best", best); }
-      touchDay(); record(id, ok); answers.push({id, ok, picked:q[1][order[k]]});
+      touchDay(); record(id, ok); answers.push({id, ok, picked: k >= 0 ? q[1][order[k]] : "(temps écoulé)"});
       const hud = app.querySelector(".hud-r"); if(hud) hud.replaceWith(hudEl());
       const ex = EXPL[q[0]];
       fbWrap.append(
         h("div",{class:"feedback"+(ok?"":" bad")},
           h("div",{class:"fb-head"}, h("span",{class:"fb-ic","aria-hidden":"true"}, ok ? "✓" : "✕"),
-            h("b",null, ok ? pick(["Bonne réponse !","Exact !","Bravo !","Parfait !"]) + (streak>=3 ? ` · série de ${streak}` : "") : "Pas tout à fait")),
+            h("b",null, ok ? pick(["Bonne réponse !","Exact !","Bravo !","Parfait !"]) + (streak>=3 ? ` · série de ${streak}` : "") : k < 0 ? "Temps écoulé" : "Pas tout à fait")),
           ok ? null : h("p",{class:"fb-ans"}, "La bonne réponse : ", h("b",null,q[1][q[2]])),
           ex ? h("p",{class:"expl"}, h("span",{class:"expl-tag"},"Le saviez-vous ?"), ex) : null,
           srcLine(q[3])),
         h("button",{class:"btn primary lg",onclick:next}, i+1<ids.length ? "Question suivante" : "Voir le résultat"));
       fbWrap.lastChild.focus({preventScroll:true});
       fbWrap.firstChild.scrollIntoView({behavior:"smooth", block:"nearest"});
-    }});
+    };
+    const v = questionView(id, order, {index:i, total:ids.length, hud:hudEl(), timerEl:tEl, onAnswer:onAns});
     function next(){ i++; i<ids.length ? step() : soloEnd(); }
     render(header(title, ()=>confirmBox("Quitter la partie en cours ?","Quitter",home)), v.node, fbWrap);
+    if(tEl){
+      const end = Date.now() + opt.t*1000;
+      const iv = setInterval(()=>{
+        if(answered || !tEl.isConnected){ clearInterval(iv); return; }
+        const rem = Math.max(0, Math.ceil((end-Date.now())/1000));
+        tEl.textContent = rem+" s"; tEl.classList.toggle("low", rem<=5);
+        if(rem<=0){ clearInterval(iv); v.opts.children[0] && answerTimeout(); }
+      }, 250);
+    }
     KEYS = e => {
       const k = "1234abcd".indexOf(e.key.toLowerCase());
       if(!answered && k >= 0){ e.preventDefault(); v.opts.children[k%4].click(); }
@@ -937,7 +990,7 @@ function startSolo(ids, title){
         h("div",{class:"card"}, h("b",null,RANKS[rankNow].n), h("span",{class:"muted small"},"votre rang"))),
       rankNow > rankStart ? h("div",{class:"levelup"}, "Nouveau rang atteint : ", h("b",null,RANKS[rankNow].n), " — ", RANKS[rankNow].d) : rankCard(),
       h("div",{class:"row"},
-        h("button",{class:"btn primary grow",onclick:()=>startSolo(shuffle(ids),title)},"Rejouer"),
+        h("button",{class:"btn primary grow",onclick:()=>startSolo(shuffle(ids),title,opt)},"Rejouer"),
         h("button",{class:"btn ghost center grow",onclick:()=>startSolo(quickIds(10),"Partie rapide")},"Nouvelle partie")),
       h("button",{class:"btn ghost center",onclick:home},"Accueil"),
       answers.some(a=>!a.ok) ? h("span",{class:"label"},"Réponses à revoir") : null,
@@ -1023,6 +1076,62 @@ function multiHome(){
   );
 }
 
+/* ---------- jeu en ligne : on est placé automatiquement avec les joueurs connectés ----------
+   Pas de serveur : les salons publics ont des noms fixes (PUB01, PUB02…). Le premier joueur
+   qui arrive sur un salon libre devient l'hôte ; les suivants le rejoignent. Une partie
+   en cours ou complète est ignorée et on essaie le salon suivant. */
+const PUB_MAX = 12, PUB_MIN = 2, PUB_CAP = 12, PUB_WAIT = 15, PUB_TIME = 20;
+let matchToken = 0;
+function pubIds(){ return pickBalanced(pool("*","*"), 10); }
+function onlineHome(){
+  if(!navigator.onLine){
+    render(header("En ligne", home), h("h2",null,"Pas de connexion"),
+      h("p",{class:"muted"},"Le jeu en ligne nécessite une connexion internet. Le mode solo reste disponible hors connexion."),
+      h("div",{class:"spacer"}), h("button",{class:"btn primary",onclick:home},"Retour à l'accueil"));
+    return;
+  }
+  const nameIn = h("input",{type:"text",id:"oname",placeholder:"Votre prénom ou pseudo",maxlength:"18",value:myName,autocomplete:"nickname"});
+  render(
+    header("En ligne", home),
+    h("h2",null,"Jouer en ligne"),
+    h("p",{class:"muted"},"Vous êtes placé automatiquement dans une partie avec d'autres joueurs connectés. 10 questions de tous les thèmes, 20 secondes par question : le plus rapide marque le plus de points."),
+    h("div",{class:"stack"}, h("label",{class:"label",for:"oname"},"Votre pseudo"), nameIn),
+    h("button",{class:"btn primary lg",onclick:()=>{
+      const n = cleanName(nameIn.value); if(!n){ nameIn.focus(); toast("Veuillez saisir un pseudo."); return; }
+      myName = n; store.set("hq_name", n); findMatch(1);
+    }},"Trouver une partie"),
+    h("p",{class:"muted small"},"Pour jouer entre amis avec un code, utilisez le mode Multijoueur.")
+  );
+}
+async function findMatch(k, tries){
+  const token = ++matchToken;
+  if(k > PUB_MAX){
+    render(header("En ligne", onlineHome), h("h2",null,"Toutes les parties sont pleines"),
+      h("p",{class:"muted"},"Beaucoup de monde joue en ce moment. Réessayez dans un instant."),
+      h("button",{class:"btn primary",onclick:()=>findMatch(1)},"Réessayer"));
+    return;
+  }
+  const code = "PUB" + String(k).padStart(2,"0");
+  render(header("En ligne", ()=>{ matchToken++; onlineHome(); }),
+    h("div",{class:"searching"}, h("div",{class:"radar","aria-hidden":"true"}), h("h2",null,"Recherche de joueurs…"), h("p",{class:"muted"},`Salon public n° ${k}`)));
+  const fail = ()=>{ if(token!==matchToken) return; render(header("En ligne", onlineHome), h("h2",null,"Connexion impossible"), h("p",{class:"muted"},"Impossible de rejoindre le jeu en ligne. Vérifiez votre connexion et réessayez."), h("button",{class:"btn primary",onclick:()=>findMatch(1)},"Réessayer")); };
+  try{ await loadPeer(); }catch(e){ return fail(); }
+  let r = null, isHost = false;
+  try{ r = await peerRoom(code, false); }
+  catch(e){
+    if(token!==matchToken) return;
+    if(!e || e.message!=="nohost") return fail();
+    try{ r = await peerRoom(code, true); isHost = true; }
+    catch(e2){
+      if(token!==matchToken) return;
+      if(e2 && e2.message==="taken") return (tries||0) < 2 ? findMatch(k, (tries||0)+1) : findMatch(k+1);
+      return fail();
+    }
+  }
+  if(token!==matchToken){ r.leave(); return; }
+  return enterGame(code, isHost, r, {k});
+}
+
 let hostOpts = store.get("hq_host", {cat:"*", lvl:"1", n:10, t:20});
 function hostSetup(){
   levelScreen(hostOpts, {title:"Nouveau salon", onBack:multiHome, onPick:hostTheme});
@@ -1104,7 +1213,10 @@ async function joinGame(code, isHost){
     if(e && e.message==="nohost"){ render(header("Multijoueur", multiHome), h("h2",null,"Aucune partie trouvée"), h("p",{class:"muted"},`Personne n'héberge la partie ${code} en ce moment. Vérifiez le code auprès de l'organisateur et assurez-vous que son application est ouverte.`), h("button",{class:"btn primary",onclick:multiHome},"Retour")); return; }
     render(header("Multijoueur", multiHome), h("h2",null,"Connexion impossible"), h("p",{class:"muted"},"Impossible de rejoindre le salon. Vérifiez votre connexion et réessayez."), h("button",{class:"btn primary",onclick:multiHome},"Réessayer")); return;
   }
-  game = {code, isHost, r, unsubs:[], st:null, hostPeer:null, myPeer:null, myAns:null, shownAt:0, shownIdx:-1, ended:false};
+  return enterGame(code, isHost, r, null);
+}
+async function enterGame(code, isHost, r, pub){
+  game = {code, isHost, r, pub, unsubs:[], st:null, hostPeer:null, myPeer:null, myAns:null, shownAt:0, shownIdx:-1, ended:false};
   const me = { r: isHost ? "h" : "p", nm: myName };
   await r.presence(me).catch(()=>{});
   game.unsubs.push(r.onPeers(ch => onPeersChange(ch.peers), ()=>{ if(!game.ended) lostRoom(); }));
@@ -1119,8 +1231,8 @@ function leaveGame(){
   game.r.leave().catch(()=>{});
   game = null;
 }
-function lostRoom(){ leaveGame(); render(header("Multijoueur", multiHome), h("h2",null,"Connexion perdue"), h("p",{class:"muted"},"La connexion à la partie s'est interrompue."), h("button",{class:"btn primary",onclick:multiHome},"Retour")); }
-function quitBtn(){ return header(game ? "Code " + game.code : "", ()=>confirmBox("Quitter la partie ?","Quitter",()=>{ leaveGame(); multiHome(); })); }
+function lostRoom(){ if(game && game.pub){ leaveGame(); toast("Connexion perdue, nouvelle recherche…"); findMatch(1); return; } leaveGame(); render(header("Multijoueur", multiHome), h("h2",null,"Connexion perdue"), h("p",{class:"muted"},"La connexion à la partie s'est interrompue."), h("button",{class:"btn primary",onclick:multiHome},"Retour")); }
+function quitBtn(){ const pub = game && game.pub; return header(game ? (pub ? "Partie en ligne" : "Code " + game.code) : "", ()=>confirmBox("Quitter la partie ?","Quitter",()=>{ leaveGame(); pub ? onlineHome() : multiHome(); })); }
 
 function onPeersChange(peers){
   if(!game) return;
@@ -1133,10 +1245,12 @@ function onPeersChange(peers){
   if(st && (!game.st || st.v !== game.st.v)){ game.st = st; playerRender(); }
 }
 function waitHost(){
+  if(game.pub){ const k = game.pub.k; game.waitT = setTimeout(()=>{ if(game && game.pub && !game.st){ leaveGame(); findMatch(k+1); } }, 6000); return; }
   render(quitBtn(), h("h2",null,"Recherche de la partie…"), h("p",{class:"muted"},`Code ${game.code}. Si rien ne se passe, vérifiez le code auprès de l'organisateur.`));
   game.waitT = setTimeout(()=>{ if(game && !game.hostPeer) render(quitBtn(), h("h2",null,"Aucune partie trouvée"), h("p",{class:"muted"},`Personne n'héberge la partie ${game.code} en ce moment. Vérifiez le code ou demandez à l'organisateur de garder l'application ouverte.`), h("p",{class:"muted small"},"La partie s'affichera dès que l'organisateur sera connecté.")); }, 6000);
 }
 function hostGone(){
+  if(game && game.pub){ leaveGame(); toast("L'hôte a quitté, recherche d'une autre partie…"); findMatch(1); return; }
   const code = game.code; leaveGame();
   render(header("Multijoueur", multiHome), h("h2",null,"L'organisateur a quitté la partie"), h("p",{class:"muted"},`La partie ${code} est terminée.`), h("button",{class:"btn primary",onclick:multiHome},"Retour"));
 }
@@ -1145,9 +1259,9 @@ function hostGone(){
 function hostInit(){
   const g = game;
   g.players = {};      // peer -> {nm, s, ans:{} }
-  g.ids = pickBalanced(pool(hostOpts.cat, hostOpts.lvl), hostOpts.n);
-  g.time = hostOpts.t;
-  g.cat = hostOpts.cat === "*" ? "Tous les thèmes" : hostOpts.cat;
+  g.ids = g.pub ? pubIds() : pickBalanced(pool(hostOpts.cat, hostOpts.lvl), hostOpts.n);
+  g.time = g.pub ? PUB_TIME : hostOpts.t;
+  g.cat = g.pub ? "Tous les thèmes" : hostOpts.cat === "*" ? "Tous les thèmes" : hostOpts.cat;
   g.phase = "lobby"; g.i = -1; g.v = 0; g.order = null; g.deadline = 0; g.revealUntil = 0;
   g.tick = setInterval(hostTick, 250);
   hostPublish();
@@ -1204,6 +1318,21 @@ function hostNext(i){
 function hostTick(){
   const g = game; if(!g || !g.isHost) return;
   const now = Date.now();
+  if(g.pub && g.phase === "lobby"){
+    const n = Object.values(g.players).filter(p=>p.on).length;
+    if(n >= PUB_MIN){ if(!g.autoAt) g.autoAt = now + PUB_WAIT*1000; } else g.autoAt = 0;
+    const rem = g.autoAt ? Math.max(0, Math.ceil((g.autoAt-now)/1000)) : null;
+    if(rem !== g.lastAuto){ g.lastAuto = rem; hostPublish(); }
+    if(g.autoAt && now >= g.autoAt){ g.autoAt = 0; hostStart(); }
+    return;
+  }
+  if(g.pub && g.phase === "end"){
+    if(!g.nextAt) g.nextAt = now + 15000;
+    const rem = Math.max(0, Math.ceil((g.nextAt-now)/1000));
+    if(rem !== g.lastNext){ g.lastNext = rem; hostPublish(); }
+    if(now >= g.nextAt){ g.nextAt = 0; g.ids = pubIds(); g.phase = "lobby"; g.i = -1; for(const k in g.players){ g.players[k].s = 0; g.players[k].ans = {}; } hostPublish(); }
+    return;
+  }
   if(g.phase === "q"){
     const active = Object.values(g.players).filter(p=>p.on);
     const allIn = active.length>0 && active.every(p=>p.ans[g.i]!=null);
@@ -1220,6 +1349,12 @@ function hostState(){
     .map(([k,p])=>[k, p.nm, p.s, g.phase==="q" ? (p.ans[g.i]!=null?1:0) : (p.ans[g.i] ? (p.ans[g.i].ok?1:0) : -1)])
     .sort((a,b)=>b[2]-a[2]).slice(0,30);
   const st = {v:++g.v, ph:g.phase, i:g.i, n:g.ids.length, t:g.time, cat:g.cat, sc};
+  if(g.pub){
+    st.pub = 1;
+    st.full = Object.values(g.players).filter(p=>p.on).length > PUB_CAP ? 1 : 0;
+    if(g.phase==="lobby") st.auto = g.autoAt ? Math.max(0, Math.ceil((g.autoAt-Date.now())/1000)) : null;
+    if(g.phase==="end") st.next = g.nextAt ? Math.max(0, Math.ceil((g.nextAt-Date.now())/1000)) : 15;
+  }
   if(g.phase==="q" || g.phase==="rv"){
     const q = Q[g.ids[g.i]];
     st.q = {id:g.ids[g.i], o:g.order};
@@ -1251,6 +1386,10 @@ function playerRender(){
   const g = game; if(!g) return;
   const st = g.st; if(!st) return;
   clearTimeout(g.waitT);
+  if(g.pub && !g.isHost && !g.inLobby){
+    if(st.ph === "lobby" && !st.full){ g.inLobby = true; }
+    else { const k = g.pub.k; leaveGame(); findMatch(k+1); return; }
+  }
   // remember when this player first saw the current question
   if(st.ph==="q" && g.shownIdx !== st.i){ g.shownIdx = st.i; g.shownAt = Date.now(); g.myAns = null; if(!g.isHost) g.r.presence({a:null}).catch(()=>{}); }
   if(st.ph === "lobby"){ g.shownIdx = -1; g.recorded = -1; g.myAns = null; return lobbyView(st); }
@@ -1278,6 +1417,24 @@ function playerRender(){
 }
 function lobbyView(st){
   const g = game;
+  if(g.pub){
+    const n = st.sc.length;
+    render(
+      quitBtn(),
+      h("div",{class:"card stack",style:"text-align:center"},
+        h("span",{class:"label"},"Partie en ligne"),
+        h("div",{class:"online-count"}, h("i",{class:"live"}), `${n} joueur${n>1?"s":""} connecté${n>1?"s":""}`),
+        st.auto!=null ? h("div",{class:"countdown"}, st.auto+" s") : null,
+        h("p",{class:"muted"}, st.auto!=null ? "La partie commence bientôt…" : "En attente d'au moins un autre joueur…")),
+      h("p",{class:"muted small"}, `${st.n} questions · ${st.t} s par question · tous les thèmes · le plus rapide marque le plus de points`),
+      h("span",{class:"label"}, "Joueurs"),
+      scoreboard(st.sc, "lobby"),
+      h("div",{class:"spacer"}),
+      g.isHost && n >= PUB_MIN ? h("button",{class:"btn primary",onclick:()=>{ g.autoAt = 0; hostStart(); }},"Lancer maintenant") :
+        h("p",{class:"muted small center"},"Gardez l'application ouverte : la partie démarre toute seule.")
+    );
+    return;
+  }
   const canStart = g.isHost && st.sc.length >= 1;
   render(
     quitBtn(),
@@ -1306,7 +1463,11 @@ function endView(st){
       myRank>=0 ? h("p",{class:"muted"}, `Votre classement : ${myRank===0?"1er":(myRank+1)+"e"} sur ${st.sc.length}.`) : null),
     scoreboard(st.sc, "end"),
     h("div",{class:"spacer"}),
-    g.isHost
+    g.pub
+      ? h("div",{class:"stack"},
+          h("p",{class:"muted center"}, `Nouvelle partie dans ${st.next!=null?st.next:15} s avec les joueurs connectés`),
+          h("button",{class:"btn ghost center",onclick:()=>{ leaveGame(); onlineHome(); }},"Quitter"))
+    : g.isHost
       ? h("div",{class:"row"},
           h("button",{class:"btn primary grow",onclick:()=>{ g.ids = pickBalanced(pool(hostOpts.cat, hostOpts.lvl), hostOpts.n); g.phase="lobby"; g.i=-1; for(const k in g.players){ g.players[k].s=0; g.players[k].ans={}; } hostPublish(); }},"Nouvelle manche"),
           h("button",{class:"btn ghost center grow",onclick:()=>{ leaveGame(); home(); }},"Terminer"))
@@ -1320,8 +1481,10 @@ Promise.all([
   fetch("data/questions.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }),
   fetch("data/fetes.json").then(r=> r.ok ? r.json() : []).catch(()=>[]),
   fetch("data/photos.json").then(r=> r.ok ? r.json() : []).catch(()=>[]),
-  fetch("data/explications.json").then(r=> r.ok ? r.json() : {}).catch(()=>({}))
-]).then(([data, fetes, photos, expl])=>{
+  fetch("data/explications.json").then(r=> r.ok ? r.json() : {}).catch(()=>({})),
+  fetch("data/modes.json").then(r=> r.ok ? r.json() : []).catch(()=>[])
+]).then(([data, fetes, photos, expl, modes])=>{
+  MODES = Array.isArray(modes) ? modes : [];
   EXPL = expl && typeof expl === "object" ? expl : {};
   PHOTOS = Array.isArray(photos) ? photos : [];
   NMAIN = data.length;
