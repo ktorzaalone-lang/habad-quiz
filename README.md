@@ -1,14 +1,16 @@
 # 770 Habad Quiz
 
 Application de quiz sur Habad : les Rabbeim, la 'hassidout, les coutumes (minhaguim) et l'histoire du mouvement.
-2 000 questions réparties en 4 niveaux (Facile, Moyen, Difficile, Expert ; plus de 900 faciles) et 8 thèmes.
+1 501 questions réparties en 4 niveaux (Facile  Moyen  Difficile  Expert) et 8 thèmes  plus 210 questions dans le mode Fêtes (Tichri  'Hanouka  Pessa'h  Chavouot  Pourim).
 
 **Site :** https://ktorzaalone-lang.github.io/habad-quiz/
 
 ## Fonctionnalités
 
 - **Mode solo** : sélection du niveau, puis du thème et du nombre de questions, avec suivi de la progression par niveau et par thème.
-- **Mode multijoueur** : un organisateur crée un salon et communique un code à 5 caractères ; les participants le saisissent pour rejoindre la partie.
+- **Jeu en ligne** : le joueur est placé automatiquement dans une partie avec d'autres joueurs connectés (10 questions, 20 s chacune). La partie démarre seule dès qu'il y a 2 joueurs, et les manches s'enchaînent.
+- **Mode multijoueur** : un organisateur crée un salon privé et communique un code à 5 caractères ; les participants le saisissent pour rejoindre la partie.
+- **Modes personnalisés** : créés depuis l'espace admin (thèmes, fêtes, niveaux, nombre de questions, chrono), ils apparaissent sur l'accueil.
 - **Révision** : les questions manquées peuvent être rejouées depuis l'accueil.
 - **Musique de fond** : des nigounim tirés au hasard accompagnent l'application (pour en ajouter un : déposer le .mp3 dans assets/audio/ et ajouter son chemin dans la liste NIGOUNIM de index.html) (bouton en haut à droite pour la couper). Les lettres du titre changent de police au rythme de la musique.
 - **Hors connexion** : l'application s'installe sur iPhone et Android (« Ajouter à l'écran d'accueil ») et fonctionne sans internet en mode solo.
@@ -18,10 +20,13 @@ Application de quiz sur Habad : les Rabbeim, la 'hassidout, les coutumes (minhag
 ```
 .
 ├── index.html              # Application (HTML, CSS et JavaScript)
+├── admin.html              # Espace admin (modifier les questions et les modes, publier)
 ├── manifest.webmanifest    # Installation sur mobile
 ├── sw.js                   # Service worker (cache hors connexion)
 ├── data/
-│   └── questions.json      # Base de questions
+│   ├── questions.json      # Base de questions
+│   ├── fetes.json          # Questions du mode Fêtes
+│   └── modes.json          # Modes de jeu créés dans l'espace admin
 ├── assets/
 │   ├── icons/              # Logo et icônes de l'application
 │   ├── img/                # Photo de l'entrée du 770 (accueil)
@@ -53,3 +58,11 @@ Le site est publié par GitHub Pages depuis la branche `main`, à la racine du d
    ```
    La photo s'affiche au-dessus de chaque question dont le texte ou la réponse contient un des mots-clés.
    Si plusieurs photos correspondent, le site alterne entre elles selon la question.
+
+## Espace admin
+
+Page `admin.html` (lien « Espace admin » en bas de l'accueil). Connexion avec un jeton GitHub
+à grain fin limité au dépôt `habad-quiz`, permission *Contents : Read and write*. Le jeton reste
+sur l'appareil. On y modifie, ajoute ou supprime des questions (avec un contrôle qualité :
+réponses de longueur trop différente, réponses absurdes, doublons), on crée des modes de jeu,
+puis « Publier sur le site » enregistre directement dans le dépôt.
