@@ -194,6 +194,10 @@ input.code{text-transform:uppercase;letter-spacing:.35em;font-weight:700;text-al
 .admin-link{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted)}
 .online-count{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:1.15rem}
 .live{width:10px;height:10px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent);animation:live 1.6s infinite}
+/* mise à jour d'un écran déjà affiché (multijoueur, en ligne) : on ne rejoue pas les animations d'entrée */
+#app.still .qcard,#app.still .opt,#app.still .feedback,#app.still .card,#app.still .levelup{animation:none!important}
+#app.still .live{animation:none}
+#app.still .opt,#app.still .opt .k{transition:none!important}
 @keyframes live{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .searching{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:30px 0}
 .radar{width:96px;height:96px;border-radius:50%;border:2px solid color-mix(in srgb,var(--gold) 50%,transparent);position:relative;overflow:hidden}
@@ -482,8 +486,8 @@ function render(...nodes){
   // on ne rejoue le fondu et le retour en haut que si l'écran change vraiment (pas à chaque seconde du minuteur)
   const key = screenKey();
   const playing = !!app.querySelector(".qtext");   // pendant le jeu : aucun fondu, la question s'affiche directement
-  if(key !== lastScreen){ lastScreen = key; app.classList.remove("enter"); window.scrollTo(0,0); if(!playing){ void app.offsetWidth; app.classList.add("enter"); } }
-  else app.classList.remove("enter");
+  if(key !== lastScreen){ lastScreen = key; app.classList.remove("enter","still"); window.scrollTo(0,0); if(!playing){ void app.offsetWidth; app.classList.add("enter"); } }
+  else { app.classList.remove("enter"); app.classList.add("still"); }   // même écran mis à jour (minuteur, scores) : aucune animation rejouée
 }
 function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 function srcLine(src){
