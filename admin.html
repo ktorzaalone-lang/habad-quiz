@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Espace admin · 770 Habad Quiz</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<meta name="theme-color" content="#110d09">
+<style>
+/* Espace admin du 770 Habad Quiz : modifier les questions, les fêtes et les modes de jeu,
+   puis publier directement sur GitHub (le site se met à jour tout seul). */
+:root{
+  color-scheme: dark;
+  --bg:#110d09; --surface:#1d1610; --surface-2:#2d2319; --line:#4b3b28;
+  --ink:#f6eedf; --muted:#bcab8f; --gold:#e3b25b; --gold-ink:#1d1307;
+  --good:#4cc38a; --bad:#ea6b55; --warn:#ee8a45;
+  --l1:#4cc38a; --l2:#e3b25b; --l3:#ee8a45; --l4:#e2525f;
+  --r:14px;
+  font-family: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.45}
+a{color:var(--gold)}
+.wrap{max-width:1000px;margin:0 auto;padding:18px 16px 120px}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+header.top img{width:40px;height:40px;border-radius:10px}
+header.top h1{font-size:1.25rem;margin:0;flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:.78rem;color:var(--muted);white-space:nowrap}
+.pill.lv{color:var(--ink)} .pill.lv i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:var(--muted)} .small{font-size:.85rem}
+h2{font-size:1.1rem;margin:0}
+label.lbl{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+input[type=text],input[type=password],input[type=number],textarea,select{
+  width:100%;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:9px 14px}
+button.primary{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700}
+button.danger{border-color:color-mix(in srgb,var(--bad) 60%,var(--line));color:#ffb3a6}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.tabs button[aria-selected=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.stats .card{padding:10px 12px} .stats b{font-size:1.3rem;display:block}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+@media (max-width:700px){.filters{grid-template-columns:1fr 1fr}}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.item.changed{border-color:var(--gold)}
+.item .q{flex:1;min-width:0} .item .q b{font-weight:500}
+.item .a{font-size:.85rem;color:var(--muted);margin-top:3px}
+.item .a .ok{color:var(--good)}
+.warn{color:var(--warn);font-size:.82rem}
+.err{color:var(--bad)}
+.pager{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto;z-index:20}
+.modal .card{width:min(720px,100%);margin:auto}
+.answers{display:flex;flex-direction:column;gap:8px}
+.ans{display:flex;gap:8px;align-items:center}
+.ans input[type=radio]{width:20px;height:20px;accent-color:var(--good);flex:none}
+.ans.good input[type=text]{border-color:var(--good)}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:inline-flex;gap:6px;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.88rem;cursor:pointer}
+.checks input{accent-color:var(--gold)}
+.publish-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(17,13,9,.96);border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:center;z-index:10}
+.publish-bar .in{max-width:1000px;width:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--gold);padding:10px 16px;border-radius:12px;z-index:40;max-width:90vw}
+.login{max-width:520px;margin:40px auto}
+ol.help{padding-left:20px;margin:6px 0} ol.help li{margin:4px 0}
+.modecard{display:flex;gap:12px;align-items:center}
+.modecard .emo{font-size:1.6rem;width:44px;height:44px;display:grid;place-items:center;background:var(--surface-2);border-radius:12px}
+.off{opacity:.55}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="muted">Chargement…</p></div>
+<script>
+"use strict";
+/* ---------- réglages ---------- */
+const REPO = { owner: "ktorzaalone-lang", repo: "habad-quiz", branch: "main" };
+const FILES = { questions: "data/questions.json", fetes: "data/fetes.json", modes: "data/modes.json" };
+const LEVELS = {"1":"Facile","2":"Moyen","3":"Difficile","4":"Expert"};
+const LEVEL_C = {"1":"var(--l1)","2":"var(--l2)","3":"var(--l3)","4":"var(--l4)"};
+const FETES = ["Tichri","'Hanouka","Pessa'h","Chavouot","Pourim"];
+const PAGE = 30;
+
+/* ---------- état ---------- */
+let TOKEN = null, ONLINE = false;          // ONLINE = connecté à GitHub avec droit d'écriture
+const data = { questions: [], fetes: [], modes: [] };
+const sha = { questions: null, fetes: null, modes: null };
+const dirty = { questions: false, fetes: false, modes: false };
+const changedRows = { questions: new Set(), fetes: new Set() };
+let tab = "questions";
+const view = { questions: {q:"", cat:"*", lvl:"*", flag:false, page:0}, fetes: {q:"", cat:"*", lvl:"*", flag:false, page:0} };
+
+/* ---------- petits outils ---------- */
+const app = document.getElementById("app");
+function h(tag, attrs, ...kids){
+  const el = document.createElement(tag);
+  if(attrs) for(const [k,v] of Object.entries(attrs)){
+    if(v === false || v == null) continue;
+    if(k === "class") el.className = v;
+    else if(k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if(k === "value") el.value = v;
+    else if(k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for(const c of kids.flat()){ if(c == null || c === false) continue; el.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return el;
+}
+function toast(msg, ms){ const t = h("div",{class:"toast",role:"status"},msg); document.body.append(t); setTimeout(()=>t.remove(), ms||2800); }
+const store = { get(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+function b64encode(str){
+  const bytes = new TextEncoder().encode(str); let bin = "";
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+function b64decode(b64){ const bin = atob(b64.replace(/\s/g,"")); return new TextDecoder().decode(Uint8Array.from(bin, c=>c.charCodeAt(0))); }
+// une question par ligne : fichiers lisibles et historique GitHub clair
+function serialize(key){
+  const arr = data[key];
+  if(key === "modes") return JSON.stringify(arr, null, 2) + "\n";
+  return "[\n" + arr.map(x=>JSON.stringify(x)).join(",\n") + "\n]\n";
+}
+function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’']/g,"'"); }
+
+/* ---------- contrôle qualité d'une question ---------- */
+function issues(q){
+  const out = [];
+  if(!q[0] || !q[0].trim()) out.push("La question est vide.");
+  const a = q[1].map(s=>String(s||"").trim());
+  if(a.some(s=>!s)) out.push("Une réponse est vide.");
+  if(new Set(a.map(norm)).size < 4) out.push("Deux réponses sont identiques.");
+  const c = q[2], L = a.map(s=>s.length), others = L.filter((_,i)=>i!==c), maxO = Math.max(...others);
+  if(L[c] > 1.3*maxO && L[c]-maxO > 6) out.push("La bonne réponse est nettement plus longue que les autres : un joueur malin peut la deviner. Allongez les mauvaises réponses.");
+  if(/^(rien|personne|jamais|aucun)\b/i.test(a.filter((_,i)=>i!==c).join("|"))) out.push("Une mauvaise réponse du type « Rien / Jamais / Personne » s'élimine trop facilement.");
+  if(!q[3] || !String(q[3]).trim()) out.push("Pas de source.");
+  return out;
+}
+
+/* ---------- GitHub ---------- */
+async function gh(path, opts){
+  const r = await fetch("https://api.github.com" + path, Object.assign({}, opts, {
+    headers: Object.assign({ "Accept":"application/vnd.github+json", "Authorization":"Bearer " + TOKEN, "X-GitHub-Api-Version":"2022-11-28" }, (opts && opts.headers) || {})
+  }));
+  if(!r.ok){ let m = r.status + ""; try{ const j = await r.json(); m += " " + (j.message||""); }catch(e){} throw new Error(m); }
+  return r.status === 204 ? null : r.json();
+}
+async function login(token){
+  TOKEN = token;
+  const repo = await gh(`/repos/${REPO.owner}/${REPO.repo}`);
+  if(!repo.permissions || !repo.permissions.push) throw new Error("Ce jeton n'a pas le droit de modifier le dépôt.");
+  ONLINE = true;
+}
+async function loadFile(key){
+  if(ONLINE){
+    try{
+      const j = await gh(`/repos/${REPO.owner}/${REPO.repo}/contents/${FILES[key]}?ref=${REPO.branch}`);
+      sha[key] = j.sha;
+      let txt;
+      if(j.content) txt = b64decode(j.content);
+      else txt = await (await fetch(j.download_url, {cache:"no-store"})).text();   // fichier > 1 Mo
+      return JSON.parse(txt);
+    }catch(e){
+      if(String(e.message).startsWith("404")){ sha[key] = null; return []; }
+      throw e;
+    }
+  }
+  const r = await fetch(FILES[key] + "?t=" + Date.now(), {cache:"no-store"});
+  return r.ok ? r.json() : [];
+}
+async function publishFile(key, message){
+  const body = { message, content: b64encode(serialize(key)), branch: REPO.branch };
+  if(sha[key]) body.sha = sha[key];
+  const j = await gh(`/repos/${REPO.owner}/${REPO.repo}/contents/${FILES[key]}`, { method:"PUT", body: JSON.stringify(body), headers:{"Content-Type":"application/json"} });
+  sha[key] = j.content.sha;
+}
+
+/* ---------- connexion ---------- */
+function loginScreen(err){
+  const tokIn = h("input",{type:"password",placeholder:"github_pat_…",autocomplete:"off",spellcheck:"false"});
+  const keep = h("input",{type:"checkbox",checked:true});
+  const go = async ()=>{
+    const t = tokIn.value.trim(); if(!t){ tokIn.focus(); return; }
+    btn.disabled = true; btn.textContent = "Connexion…";
+    try{ await login(t); if(keep.checked) store.set("hq_admin_token", t); else store.del("hq_admin_token"); await boot(); }
+    catch(e){ loginScreen("Connexion refusée : " + e.message); }
+  };
+  const btn = h("button",{class:"primary",onclick:go},"Se connecter");
+  tokIn.addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+  app.replaceChildren(h("div",{class:"login stack"},
+    h("header",{class:"top"}, h("img",{src:"assets/icons/icon-192.png",alt:""}), h("h1",null,"Espace admin")),
+    h("div",{class:"card stack"},
+      h("h2",null,"Connexion"),
+      h("p",{class:"muted small"},"Seul le propriétaire du dépôt GitHub peut publier. La connexion se fait avec un jeton GitHub, qui reste uniquement sur cet appareil."),
+      err ? h("p",{class:"err small"},err) : null,
+      h("label",{class:"lbl"},"Jeton GitHub"), tokIn,
+      h("label",{class:"small"}, keep, " Rester connecté sur cet appareil"),
+      btn),
+    h("details",{class:"card"},
+      h("summary",null,"Comment créer mon jeton (une seule fois)"),
+      h("ol",{class:"help small"},
+        h("li",null,"Sur GitHub : Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token."),
+        h("li",null,`Repository access : « Only select repositories » → ${REPO.repo}.`),
+        h("li",null,"Permissions → Repository permissions → Contents : « Read and write »."),
+        h("li",null,"Générez, copiez le jeton et collez-le ici."))),
+    h("button",{onclick:async()=>{ ONLINE = false; TOKEN = null; await boot(); }},"Ouvrir sans connexion (modifier puis télécharger les fichiers)"),
+    h("p",{class:"small"}, h("a",{href:"./"},"← Retour au quiz"))
+  ));
+  tokIn.focus();
+}
+async function boot(){
+  app.replaceChildren(h("p",{class:"muted"},"Chargement des questions…"));
+  try{
+    const [q,f,m] = await Promise.all([loadFile("questions"), loadFile("fetes"), loadFile("modes")]);
+    data.questions = q; data.fetes = f; data.modes = Array.isArray(m) ? m : [];
+    for(const k in dirty) dirty[k] = false;
+    changedRows.questions.clear(); changedRows.fetes.clear();
+    render();
+  }catch(e){ app.replaceChildren(h("p",{class:"err"},"Impossible de charger les fichiers : " + e.message), h("button",{onclick:()=>loginScreen()},"Retour")); }
+}
+
+/* ---------- écran principal ---------- */
+function themesOf(key){ return [...new Set(data[key].map(x=>x[5]))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"fr")); }
+function render(){
+  const nChanges = Object.values(dirty).filter(Boolean).length;
+  app.replaceChildren(
+    h("header",{class:"top"},
+      h("img",{src:"assets/icons/icon-192.png",alt:""}),
+      h("h1",null,"Espace admin · 770 Habad Quiz"),
+      h("span",{class:"pill"}, ONLINE ? "Connecté à GitHub" : "Hors connexion"),
+      ONLINE ? h("button",{onclick:()=>{ store.del("hq_admin_token"); TOKEN=null; ONLINE=false; loginScreen(); }},"Se déconnecter") : h("button",{onclick:()=>loginScreen()},"Se connecter"),
+      h("a",{href:"./",class:"small"},"Voir le quiz")),
+    h("div",{class:"tabs",role:"tablist"},
+      [["questions",`Questions (${data.questions.length})`],["fetes",`Fêtes (${data.fetes.length})`],["modes",`Modes de jeu (${data.modes.length})`]]
+        .map(([k,l])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{ tab=k; render(); }}, l + (dirty[k]?" •":"")))),
+    tab === "modes" ? modesView() : listView(tab),
+    nChanges ? publishBar() : null
+  );
+}
+function statsRow(key){
+  const arr = data[key]; const by = {"1":0,"2":0,"3":0,"4":0}; let bad = 0;
+  arr.forEach(x=>{ by[x[4]] = (by[x[4]]||0)+1; if(issues(x).length) bad++; });
+  return h("div",{class:"stats"},
+    Object.keys(LEVELS).filter(l=>by[l]).map(l=>h("div",{class:"card"}, h("b",null,by[l]), h("span",{class:"muted small"},LEVELS[l]))),
+    h("div",{class:"card"}, h("b",{style:bad?"color:var(--warn)":null},bad), h("span",{class:"muted small"},"à vérifier")));
+}
+function filtered(key){
+  const v = view[key], nq = norm(v.q);
+  const out = [];
+  data[key].forEach((x,i)=>{
+    if(v.cat!=="*" && x[5]!==v.cat) return;
+    if(v.lvl!=="*" && x[4]!==v.lvl) return;
+    if(v.flag && !issues(x).length) return;
+    if(nq && !norm(x[0]+" "+x[1].join(" ")+" "+x[3]+" "+x[6]).includes(nq)) return;
+    out.push(i);
+  });
+  return out;
+}
+function listView(key){
+  const v = view[key];
+  const ids = filtered(key), pages = Math.max(1, Math.ceil(ids.length/PAGE));
+  v.page = Math.min(v.page, pages-1);
+  const listBox = h("div",{class:"list"});
+  const search = h("input",{type:"text",placeholder:"Rechercher (mot de la question, d'une réponse, source…)",value:v.q});
+  let t; search.addEventListener("input", ()=>{ clearTimeout(t); t = setTimeout(()=>{ v.q = search.value; v.page = 0; render(); setTimeout(()=>{ const s = app.querySelector(".filters input"); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } },0); }, 250); });
+  const catSel = h("select",{onchange:e=>{ v.cat = e.target.value; v.page = 0; render(); }},
+    h("option",{value:"*"}, key==="fetes" ? "Toutes les fêtes" : "Tous les thèmes"),
+    themesOf(key).map(c=>h("option",{value:c, selected:v.cat===c}, c)));
+  const lvlSel = h("select",{onchange:e=>{ v.lvl = e.target.value; v.page = 0; render(); }},
+    h("option",{value:"*"},"Tous les niveaux"), Object.entries(LEVELS).map(([l,n])=>h("option",{value:l, selected:v.lvl===l}, n)));
+  const flagSel = h("select",{onchange:e=>{ v.flag = e.target.value==="1"; v.page = 0; render(); }},
+    h("option",{value:"0"},"Toutes"), h("option",{value:"1", selected:v.flag},"À vérifier seulement"));
+  ids.slice(v.page*PAGE, v.page*PAGE+PAGE).forEach(i=>{
+    const x = data[key][i], iss = issues(x);
+    listBox.append(h("div",{class:"item"+(changedRows[key].has(x)?" changed":"")},
+      h("div",{class:"q"},
+        h("div",{class:"row",style:"gap:6px;margin-bottom:4px"},
+          h("span",{class:"pill lv",style:`--c:${LEVEL_C[x[4]]}`}, h("i"), LEVELS[x[4]]||x[4]),
+          h("span",{class:"pill"}, x[5]), x[6] ? h("span",{class:"pill"}, x[6]) : null),
+        h("b",null, x[0]),
+        h("div",{class:"a"}, x[1].map((s,j)=>h("span",{class:j===x[2]?"ok":null}, (j?" · ":"") + (j===x[2]?"✓ ":"") + s))),
+        iss.length ? h("div",{class:"warn"}, "⚠ " + iss[0]) : null),
+      h("button",{onclick:()=>editor(key, i)},"Modifier")));
+  });
+  return h("div",null,
+    statsRow(key),
+    h("div",{class:"row",style:"margin-bottom:10px"},
+      h("button",{class:"primary",onclick:()=>editor(key, -1)},"+ Nouvelle question"),
+      h("span",{class:"muted small"}, `${ids.length} question${ids.length>1?"s":""} affichée${ids.length>1?"s":""}`)),
+    h("div",{class:"filters"}, search, catSel, lvlSel, flagSel),
+    ids.length ? listBox : h("p",{class:"muted"},"Aucune question ne correspond."),
+    pages > 1 ? h("div",{class:"pager"},
+      h("button",{disabled:v.page===0,onclick:()=>{ v.page--; render(); scrollTo(0,0); }},"‹ Précédent"),
+      h("span",{class:"muted small"}, `Page ${v.page+1} / ${pages}`),
+      h("button",{disabled:v.page>=pages-1,onclick:()=>{ v.page++; render(); scrollTo(0,0); }},"Suivant ›")) : null);
+}
+
+/* ---------- éditeur de question ---------- */
+function editor(key, idx, prefill){
+  const isNew = idx < 0;
+  const fete = key === "fetes";
+  const x = prefill ? JSON.parse(JSON.stringify(prefill)) : isNew ? ["", ["","","",""], 0, "", "1", fete ? FETES[0] : (themesOf(key)[0]||""), ""] : JSON.parse(JSON.stringify(data[key][idx]));
+  const qIn = h("textarea",{placeholder:"La question…"}); qIn.value = x[0];
+  const radios = [], ansIns = [];
+  const ansBox = h("div",{class:"answers"});
+  for(let j=0;j<4;j++){
+    const r = h("input",{type:"radio",name:"good",checked:x[2]===j,title:"Bonne réponse"});
+    const a = h("input",{type:"text",placeholder:`Réponse ${"ABCD"[j]}`,value:x[1][j]});
+    radios.push(r); ansIns.push(a);
+    ansBox.append(h("label",{class:"ans"}, r, a));
+  }
+  const srcIn = h("input",{type:"text",placeholder:"Ex. : Sefer Haminhaguim, Hayom Yom, Igrot Kodech…",value:x[3]});
+  const lvlSel = h("select",null, Object.entries(LEVELS).map(([l,n])=>h("option",{value:l,selected:x[4]===l},n)));
+  const themes = fete ? FETES.concat(themesOf(key).filter(t=>!FETES.includes(t))) : themesOf(key);
+  const catSel = h("select",null, themes.map(c=>h("option",{value:c,selected:x[5]===c},c)), h("option",{value:"__new"},"+ Nouveau thème…"));
+  const newCat = h("input",{type:"text",placeholder:"Nom du nouveau thème",style:"display:none"});
+  catSel.addEventListener("change", ()=>{ newCat.style.display = catSel.value==="__new" ? "" : "none"; if(catSel.value==="__new") newCat.focus(); });
+  const subList = "subs-" + Math.random().toString(36).slice(2);
+  const subIn = h("input",{type:"text",list:subList,placeholder:"Sous-thème",value:x[6]||""});
+  const dl = h("datalist",{id:subList}, [...new Set(data[key].map(y=>y[6]).filter(Boolean))].sort().map(s=>h("option",{value:s})));
+  const warnBox = h("div",{class:"stack"});
+  const current = ()=>{
+    const c = radios.findIndex(r=>r.checked);
+    return [qIn.value.trim(), ansIns.map(a=>a.value.trim()), c<0?0:c, srcIn.value.trim(), lvlSel.value, catSel.value==="__new" ? newCat.value.trim() : catSel.value, subIn.value.trim()];
+  };
+  const check = ()=>{
+    const y = current();
+    ansIns.forEach((a,j)=>a.parentNode.classList.toggle("good", y[2]===j));
+    const iss = issues(y);
+    const dup = data[key].some((z,i)=>i!==idx && norm(z[0])===norm(y[0]) && y[0]);
+    if(dup) iss.unshift("Une question identique existe déjà.");
+    warnBox.replaceChildren(...iss.map(s=>h("div",{class:"warn"},"⚠ "+s)));
+  };
+  [qIn, srcIn, subIn, newCat, ...ansIns].forEach(el=>el.addEventListener("input", check));
+  radios.forEach(r=>r.addEventListener("change", check));
+  const close = ()=>m.remove();
+  const save = ()=>{
+    const y = current();
+    if(!y[0] || y[1].some(s=>!s)){ toast("Remplissez la question et les 4 réponses."); return; }
+    if(!y[5]){ toast("Choisissez un thème."); return; }
+    if(isNew) data[key].unshift(y); else data[key][idx] = y;
+    changedRows[key].add(y);
+    dirty[key] = true; close(); render(); toast(isNew ? "Question ajoutée (pensez à publier)" : "Question modifiée (pensez à publier)");
+  };
+  const del = ()=>{
+    if(!confirm("Supprimer définitivement cette question ?")) return;
+    data[key].splice(idx, 1); dirty[key] = true; close(); render(); toast("Question supprimée (pensez à publier)");
+  };
+  const m = h("div",{class:"modal",onclick:e=>{ if(e.target===m) close(); }},
+    h("div",{class:"card stack"},
+      h("h2",null, isNew ? "Nouvelle question" : "Modifier la question"),
+      h("label",{class:"lbl"},"Question"), qIn,
+      h("label",{class:"lbl"},"Réponses — cochez la bonne"), ansBox,
+      h("p",{class:"muted small"},"Astuce : les 4 réponses doivent être crédibles et d'une longueur proche, sinon on devine la bonne. L'ordre est mélangé automatiquement dans le jeu."),
+      warnBox,
+      h("div",{class:"row"},
+        h("div",{class:"stack grow"}, h("label",{class:"lbl"},"Niveau"), lvlSel),
+        h("div",{class:"stack grow"}, h("label",{class:"lbl"}, fete ? "Fête" : "Thème"), catSel, newCat),
+        h("div",{class:"stack grow"}, h("label",{class:"lbl"},"Sous-thème"), subIn, dl)),
+      h("label",{class:"lbl"},"Source"), srcIn,
+      h("div",{class:"row"},
+        h("button",{class:"primary",onclick:save}, isNew ? "Ajouter" : "Enregistrer"),
+        h("button",{onclick:close},"Annuler"),
+        h("span",{class:"grow"}),
+        isNew ? null : h("button",{onclick:()=>{ const y = current(); y[0] = y[0] + " (copie)"; close(); editor(key, -1, y); }},"Dupliquer"),
+        isNew ? null : h("button",{class:"danger",onclick:del},"Supprimer"))));
+  document.body.append(m);
+  check(); qIn.focus();
+}
+
+/* ---------- modes de jeu ---------- */
+function modesView(){
+  const themes = themesOf("questions");
+  return h("div",{class:"stack"},
+    h("p",{class:"muted"},"Les modes apparaissent sur l'accueil du quiz, à côté de Solo et Multijoueur. Choisissez les thèmes, les fêtes, les niveaux, le nombre de questions et un chrono éventuel."),
+    h("div",{class:"row"}, h("button",{class:"primary",onclick:()=>modeEditor(-1)},"+ Nouveau mode")),
+    data.modes.length ? data.modes.map((m,i)=>{
+      const n = countMode(m);
+      return h("div",{class:"card modecard"+(m.on===false?" off":"")},
+        h("div",{class:"emo"}, m.emo||"⭐"),
+        h("div",{class:"grow"},
+          h("b",null,m.name), m.on===false ? h("span",{class:"pill",style:"margin-left:8px"},"masqué") : null,
+          h("div",{class:"muted small"}, m.desc||""),
+          h("div",{class:"muted small"}, `${m.n||10} questions · ${m.t?m.t+" s par question":"sans chrono"} · ${n} questions disponibles`)),
+        h("button",{disabled:i===0,title:"Monter",onclick:()=>{ [data.modes[i-1],data.modes[i]]=[data.modes[i],data.modes[i-1]]; dirty.modes=true; render(); }},"↑"),
+        h("button",{onclick:()=>modeEditor(i)},"Modifier"));
+    }) : h("p",{class:"muted"},"Aucun mode pour l'instant."),
+    h("p",{class:"muted small"}, `Thèmes disponibles : ${themes.join(", ")}.`));
+}
+function countMode(m){
+  const lv = (m.lvls&&m.lvls.length)?m.lvls:["1","2","3","4"], cats = m.cats||["*"], fetes = m.fetes||[];
+  let n = 0;
+  data.questions.forEach(q=>{ if(lv.includes(q[4]) && (cats.includes("*")||cats.includes(q[5]))) n++; });
+  data.fetes.forEach(q=>{ if(lv.includes(q[4]) && (fetes.includes("*")||fetes.includes(q[5]))) n++; });
+  return n;
+}
+function modeEditor(idx){
+  const isNew = idx < 0;
+  const m = isNew ? {id:"", name:"", emo:"⭐", desc:"", cats:["*"], fetes:[], lvls:["2","3"], n:10, t:0, on:true} : JSON.parse(JSON.stringify(data.modes[idx]));
+  const nameIn = h("input",{type:"text",placeholder:"Ex. : Défi du Chabbat",value:m.name,maxlength:"28"});
+  const emoIn = h("input",{type:"text",value:m.emo,maxlength:"4",style:"width:80px;text-align:center;font-size:1.3rem"});
+  const descIn = h("input",{type:"text",placeholder:"Petite phrase sous le titre",value:m.desc||"",maxlength:"60"});
+  const themes = themesOf("questions");
+  const mkChecks = (opts, sel, allLabel)=>{
+    const box = h("div",{class:"checks"});
+    const all = allLabel ? h("input",{type:"checkbox",checked:sel.includes("*")}) : null;
+    const items = opts.map(o=>({o, el:h("input",{type:"checkbox",checked:sel.includes(o)||sel.includes("*")})}));
+    if(all){ box.append(h("label",null, all, allLabel)); all.addEventListener("change", ()=>{ items.forEach(it=>it.el.checked = all.checked); upd(); }); }
+    items.forEach(it=>{ box.append(h("label",null, it.el, LEVELS[it.o]||it.o)); it.el.addEventListener("change", ()=>{ if(all) all.checked = items.every(z=>z.el.checked); upd(); }); });
+    box.get = ()=> all && all.checked ? ["*"] : items.filter(it=>it.el.checked).map(it=>it.o);
+    return box;
+  };
+  const catBox = mkChecks(themes, m.cats||["*"], "Tous les thèmes");
+  const feteBox = mkChecks(FETES, m.fetes||[], "Toutes les fêtes");
+  const lvlBox = mkChecks(Object.keys(LEVELS), m.lvls||[], null);
+  const nSel = h("select",null,[5,10,15,20,25,30,40,50].map(n=>h("option",{value:n,selected:Number(m.n)===n},n+" questions")));
+  const tSel = h("select",null,[[0,"Sans chrono"],[10,"10 s"],[15,"15 s"],[20,"20 s"],[30,"30 s"],[45,"45 s"]].map(([v,l])=>h("option",{value:v,selected:Number(m.t||0)===v},l)));
+  const onIn = h("input",{type:"checkbox",checked:m.on!==false});
+  const info = h("p",{class:"small"});
+  const read = ()=>({ id: m.id || (nameIn.value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "mode") + "-" + Date.now().toString(36),
+    name:nameIn.value.trim(), emo:emoIn.value.trim()||"⭐", desc:descIn.value.trim(), cats:catBox.get(), fetes:feteBox.get(), lvls:lvlBox.get(), n:Number(nSel.value), t:Number(tSel.value), on:onIn.checked });
+  function upd(){ const n = countMode(read()); info.textContent = `${n} questions correspondent à ces choix.`; info.className = "small " + (n < Number(nSel.value) ? "warn" : "muted"); }
+  [nameIn,descIn].forEach(el=>el.addEventListener("input",upd)); nSel.addEventListener("change",upd);
+  const close = ()=>box.remove();
+  const save = ()=>{
+    const r = read();
+    if(!r.name){ toast("Donnez un nom au mode."); return; }
+    if(!r.lvls.length){ toast("Choisissez au moins un niveau."); return; }
+    if(!countMode(r)){ toast("Aucune question ne correspond à ces choix."); return; }
+    if(isNew) data.modes.push(r); else data.modes[idx] = r;
+    dirty.modes = true; close(); render(); toast("Mode enregistré (pensez à publier)");
+  };
+  const box = h("div",{class:"modal",onclick:e=>{ if(e.target===box) close(); }},
+    h("div",{class:"card stack"},
+      h("h2",null, isNew ? "Nouveau mode de jeu" : "Modifier le mode"),
+      h("div",{class:"row"}, h("div",{class:"stack"}, h("label",{class:"lbl"},"Icône"), emoIn), h("div",{class:"stack grow"}, h("label",{class:"lbl"},"Nom"), nameIn)),
+      h("label",{class:"lbl"},"Description"), descIn,
+      h("label",{class:"lbl"},"Thèmes"), catBox,
+      h("label",{class:"lbl"},"Fêtes (questions du mode Fêtes)"), feteBox,
+      h("label",{class:"lbl"},"Niveaux"), lvlBox,
+      h("div",{class:"row"},
+        h("div",{class:"stack grow"}, h("label",{class:"lbl"},"Nombre de questions"), nSel),
+        h("div",{class:"stack grow"}, h("label",{class:"lbl"},"Chrono par question"), tSel)),
+      h("label",{class:"small"}, onIn, " Afficher ce mode sur l'accueil"),
+      info,
+      h("div",{class:"row"},
+        h("button",{class:"primary",onclick:save},"Enregistrer"), h("button",{onclick:close},"Annuler"), h("span",{class:"grow"}),
+        isNew ? null : h("button",{class:"danger",onclick:()=>{ if(!confirm("Supprimer ce mode ?")) return; data.modes.splice(idx,1); dirty.modes = true; close(); render(); }},"Supprimer"))));
+  document.body.append(box); upd(); nameIn.focus();
+}
+
+/* ---------- publication ---------- */
+function publishBar(){
+  const keys = Object.keys(dirty).filter(k=>dirty[k]);
+  const names = {questions:"questions", fetes:"fêtes", modes:"modes de jeu"};
+  const msgIn = h("input",{type:"text",class:"grow",style:"flex:1;min-width:200px",placeholder:"Description des changements (facultatif)"});
+  const btn = h("button",{class:"primary"}, ONLINE ? "Publier sur le site" : "Télécharger les fichiers");
+  btn.addEventListener("click", async ()=>{
+    if(!ONLINE){
+      keys.forEach(k=>{ const a = h("a",{href:URL.createObjectURL(new Blob([serialize(k)],{type:"application/json"})),download:FILES[k].split("/").pop()}); document.body.append(a); a.click(); a.remove(); });
+      toast("Fichiers téléchargés : remplacez-les dans le dossier data/ du dépôt.", 5000); return;
+    }
+    btn.disabled = true; btn.textContent = "Publication…";
+    try{
+      for(const k of keys){
+        await publishFile(k, (msgIn.value.trim() || `Admin : mise à jour des ${names[k]}`));
+        dirty[k] = false; if(changedRows[k]) changedRows[k].clear();
+      }
+      render(); toast("Publié ! Le site sera à jour dans 1 à 2 minutes.", 5000);
+    }catch(e){
+      btn.disabled = false; btn.textContent = "Publier sur le site";
+      toast(e.message.startsWith("409") ? "Le fichier a changé entre-temps sur GitHub. Rechargez la page puis refaites vos modifications." : "Échec de la publication : " + e.message, 7000);
+    }
+  });
+  return h("div",{class:"publish-bar"}, h("div",{class:"in"},
+    h("b",null, `Modifications non publiées : ${keys.map(k=>names[k]).join(", ")}`), msgIn, btn));
+}
+window.addEventListener("beforeunload", e=>{ if(Object.values(dirty).some(Boolean)){ e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- démarrage ---------- */
+(async()=>{
+  const saved = store.get("hq_admin_token", null);
+  if(saved){ try{ await login(saved); await boot(); return; }catch(e){ store.del("hq_admin_token"); loginScreen("Session expirée : " + e.message); return; } }
+  loginScreen();
+})();
+</script>
+</body>
+</html>
