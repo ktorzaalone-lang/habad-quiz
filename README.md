@@ -66,3 +66,23 @@ Page `admin.html` (lien « Espace admin » en bas de l'accueil). Connexion avec 
 sur l'appareil. On y modifie, ajoute ou supprime des questions (avec un contrôle qualité :
 réponses de longueur trop différente, réponses absurdes, doublons), on crée des modes de jeu,
 puis « Publier sur le site » enregistre directement dans le dépôt.
+
+## Back-end (Supabase) : comptes, classement, contenu, statistiques
+
+Facultatif : tant que `js/config.js` est vide, le quiz fonctionne sans back-end.
+Une fois configuré :
+
+- **Connexion avec Google ou Apple** ; la progression (points, rang, série, questions vues) suit le joueur sur tous ses appareils.
+- **Classement** de la semaine et de tous les temps (seuls le pseudo et les points sont publics).
+- **Jeu en ligne et multijoueur via le serveur temps réel** de Supabase (plus fiable que le pair-à-pair).
+- **Espace admin branché sur la base** : connexion Google avec un compte admin, publication instantanée des questions, fêtes et modes, onglet Statistiques (joueurs, parties, questions les plus ratées).
+
+Fichiers : `supabase/schema.sql` (tables, sécurité, fonctions), `js/config.js` (URL et clé publique du projet), `js/backend.js` (accès à la base).
+
+Installation :
+1. Créer un projet gratuit sur supabase.com.
+2. SQL Editor → coller `supabase/schema.sql` → Run.
+3. Authentication → Sign In / Providers : activer Google (identifiants OAuth créés dans Google Cloud) et Apple (compte Apple Developer requis).
+4. Authentication → URL Configuration : Site URL = adresse du site GitHub Pages ; ajouter aussi `…/admin.html` dans Redirect URLs.
+5. Project Settings → API : copier l'URL et la clé « anon public » dans `js/config.js`.
+6. Se connecter une fois au quiz, puis exécuter la ligne « update … is_admin = true » en bas de `schema.sql` avec son adresse e-mail.
