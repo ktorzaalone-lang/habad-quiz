@@ -79,6 +79,8 @@ ol.help{padding-left:20px;margin:6px 0} ol.help li{margin:4px 0}
 </head>
 <body>
 <div class="wrap" id="app"><p class="muted">Chargement…</p></div>
+<script src="js/config.js"></script>
+<script src="js/backend.js"></script>
 <script>
 "use strict";
 /* ---------- réglages ---------- */
@@ -91,6 +93,7 @@ const PAGE = 30;
 
 /* ---------- état ---------- */
 let TOKEN = null, ONLINE = false;          // ONLINE = connecté à GitHub avec droit d'écriture
+let DB = false;                            // DB = connecté à la base Supabase avec un compte admin
 const data = { questions: [], fetes: [], modes: [] };
 const sha = { questions: null, fetes: null, modes: null };
 const dirty = { questions: false, fetes: false, modes: false };
@@ -158,6 +161,14 @@ async function login(token){
   ONLINE = true;
 }
 async function loadFile(key){
+  if(DB){
+    const r = await HQB.loadContent([key]);
+    if(r[key] != null) return r[key];
+    // première fois : la base est vide, on part des fichiers du site (la publication les y copiera)
+    const f = await fetch(FILES[key] + "?t=" + Date.now(), {cache:"no-store"});
+    dirty[key] = true;
+    return f.ok ? f.json() : [];
+  }
   if(ONLINE){
     try{
       const j = await gh(`/repos/${REPO.owner}/${REPO.repo}/contents/${FILES[key]}?ref=${REPO.branch}`);
@@ -175,6 +186,7 @@ async function loadFile(key){
   return r.ok ? r.json() : [];
 }
 async function publishFile(key, message){
+  if(DB){ await HQB.saveContent(key, data[key]); return; }
   const body = { message, content: b64encode(serialize(key)), branch: REPO.branch };
   if(sha[key]) body.sha = sha[key];
   const j = await gh(`/repos/${REPO.owner}/${REPO.repo}/contents/${FILES[key]}`, { method:"PUT", body: JSON.stringify(body), headers:{"Content-Type":"application/json"} });
@@ -193,8 +205,18 @@ function loginScreen(err){
   };
   const btn = h("button",{class:"primary",onclick:go},"Se connecter");
   tokIn.addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+  const dbBox = (window.HQB && HQB.enabled) ? h("div",{class:"card stack"},
+      h("h2",null,"Connexion admin"),
+      HQB.user && !(HQB.profile && HQB.profile.is_admin)
+        ? h("p",{class:"err small"}, `Le compte ${HQB.user.email||""} n'est pas admin. Activez-le dans Supabase (voir le fichier supabase/schema.sql, dernière étape).`)
+        : h("p",{class:"muted small"},"Connectez-vous avec le compte Google ou Apple qui a le rôle admin dans la base."),
+      h("button",{class:"primary",onclick:()=>HQB.signIn("google")},"Continuer avec Google"),
+      h("button",{onclick:()=>HQB.signIn("apple")},"Continuer avec Apple"),
+      HQB.user ? h("button",{onclick:async()=>{ await HQB.signOut(); loginScreen(); }},"Changer de compte") : null) : null;
   app.replaceChildren(h("div",{class:"login stack"},
     h("header",{class:"top"}, h("img",{src:"assets/icons/icon-192.png",alt:""}), h("h1",null,"Espace admin")),
+    dbBox,
+    dbBox ? h("p",{class:"muted small"},"Autre méthode : publier les fichiers sur GitHub avec un jeton.") : null,
     h("div",{class:"card stack"},
       h("h2",null,"Connexion"),
       h("p",{class:"muted small"},"Seul le propriétaire du dépôt GitHub peut publier. La connexion se fait avec un jeton GitHub, qui reste uniquement sur cet appareil."),
@@ -217,9 +239,9 @@ function loginScreen(err){
 async function boot(){
   app.replaceChildren(h("p",{class:"muted"},"Chargement des questions…"));
   try{
+    for(const k in dirty) dirty[k] = false;
     const [q,f,m] = await Promise.all([loadFile("questions"), loadFile("fetes"), loadFile("modes")]);
     data.questions = q; data.fetes = f; data.modes = Array.isArray(m) ? m : [];
-    for(const k in dirty) dirty[k] = false;
     changedRows.questions.clear(); changedRows.fetes.clear();
     render();
   }catch(e){ app.replaceChildren(h("p",{class:"err"},"Impossible de charger les fichiers : " + e.message), h("button",{onclick:()=>loginScreen()},"Retour")); }
@@ -233,14 +255,15 @@ function render(){
     h("header",{class:"top"},
       h("img",{src:"assets/icons/icon-192.png",alt:""}),
       h("h1",null,"Espace admin · 770 Habad Quiz"),
-      h("span",{class:"pill"}, ONLINE ? "Connecté à GitHub" : "Hors connexion"),
-      ONLINE ? h("button",{onclick:()=>{ store.del("hq_admin_token"); TOKEN=null; ONLINE=false; loginScreen(); }},"Se déconnecter") : h("button",{onclick:()=>loginScreen()},"Se connecter"),
+      h("span",{class:"pill"}, DB ? "Base de données · " + (HQB.profile.pseudo||"admin") : ONLINE ? "Connecté à GitHub" : "Hors connexion"),
+      DB ? h("button",{onclick:async()=>{ await HQB.signOut(); DB=false; loginScreen(); }},"Se déconnecter")
+         : ONLINE ? h("button",{onclick:()=>{ store.del("hq_admin_token"); TOKEN=null; ONLINE=false; loginScreen(); }},"Se déconnecter") : h("button",{onclick:()=>loginScreen()},"Se connecter"),
       h("a",{href:"./",class:"small"},"Voir le quiz")),
     h("div",{class:"tabs",role:"tablist"},
-      [["questions",`Questions (${data.questions.length})`],["fetes",`Fêtes (${data.fetes.length})`],["modes",`Modes de jeu (${data.modes.length})`]]
+      [["questions",`Questions (${data.questions.length})`],["fetes",`Fêtes (${data.fetes.length})`],["modes",`Modes de jeu (${data.modes.length})`]].concat(DB ? [["stats","Statistiques"]] : [])
         .map(([k,l])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{ tab=k; render(); }}, l + (dirty[k]?" •":"")))),
-    tab === "modes" ? modesView() : listView(tab),
-    nChanges ? publishBar() : null
+    tab === "modes" ? modesView() : tab === "stats" ? statsView() : listView(tab),
+    nChanges ? publishBar() : ""
   );
 }
 function statsRow(key){
@@ -455,14 +478,36 @@ function modeEditor(idx){
   document.body.append(box); upd(); nameIn.focus();
 }
 
+/* ---------- statistiques (base de données) ---------- */
+function statsView(){
+  const box = h("div",{class:"stack"}, h("p",{class:"muted"},"Chargement des statistiques…"));
+  HQB.adminStats().then(st=>{
+    const tile = (n,l)=>h("div",{class:"card"}, h("b",null, Number(n||0).toLocaleString("fr-FR")), h("span",{class:"muted small"},l));
+    box.replaceChildren(
+      h("div",{class:"stats"},
+        tile(st.joueurs,"joueurs inscrits"), tile(st.nouveaux_7j,"nouveaux (7 jours)"), tile(st.actifs_7j,"joueurs actifs (7 jours)"),
+        tile(st.parties_24h,"parties (24 h)"), tile(st.parties_7j,"parties (7 jours)"), tile(st.parties_total,"parties au total"), tile(st.reponses_total,"réponses données")),
+      h("h2",null,"Modes les plus joués (30 jours)"),
+      (st.modes||[]).length ? h("div",{class:"list"}, st.modes.map(m=>h("div",{class:"item"}, h("div",{class:"q"}, h("b",null,m.mode)), h("span",{class:"pill"}, m.n+" parties")))) : h("p",{class:"muted"},"Pas encore de parties."),
+      h("h2",null,"Questions les plus ratées"),
+      h("p",{class:"muted small"},"Au moins 5 réponses. Une question presque toujours ratée est peut-être mal formulée, ou sa réponse est fausse."),
+      (st.plus_ratees||[]).length ? h("div",{class:"list"}, st.plus_ratees.map(r=>{
+        const idx = data.questions.findIndex(x=>x[0]===r.qkey), fi = idx<0 ? data.fetes.findIndex(x=>x[0]===r.qkey) : -1;
+        return h("div",{class:"item"}, h("div",{class:"q"}, h("b",null,r.qkey), h("div",{class:"a"}, `${r.taux} % de bonnes réponses sur ${r.seen}`)),
+          idx>=0 || fi>=0 ? h("button",{onclick:()=>idx>=0 ? editor("questions", idx) : editor("fetes", fi)},"Modifier") : null);
+      })) : h("p",{class:"muted"},"Pas encore assez de réponses."));
+  }).catch(e=>box.replaceChildren(h("p",{class:"err"},"Statistiques indisponibles : " + e.message)));
+  return box;
+}
+
 /* ---------- publication ---------- */
 function publishBar(){
   const keys = Object.keys(dirty).filter(k=>dirty[k]);
   const names = {questions:"questions", fetes:"fêtes", modes:"modes de jeu"};
   const msgIn = h("input",{type:"text",class:"grow",style:"flex:1;min-width:200px",placeholder:"Description des changements (facultatif)"});
-  const btn = h("button",{class:"primary"}, ONLINE ? "Publier sur le site" : "Télécharger les fichiers");
+  const btn = h("button",{class:"primary"}, (ONLINE || DB) ? "Publier sur le site" : "Télécharger les fichiers");
   btn.addEventListener("click", async ()=>{
-    if(!ONLINE){
+    if(!ONLINE && !DB){
       keys.forEach(k=>{ const a = h("a",{href:URL.createObjectURL(new Blob([serialize(k)],{type:"application/json"})),download:FILES[k].split("/").pop()}); document.body.append(a); a.click(); a.remove(); });
       toast("Fichiers téléchargés : remplacez-les dans le dossier data/ du dépôt.", 5000); return;
     }
@@ -472,7 +517,7 @@ function publishBar(){
         await publishFile(k, (msgIn.value.trim() || `Admin : mise à jour des ${names[k]}`));
         dirty[k] = false; if(changedRows[k]) changedRows[k].clear();
       }
-      render(); toast("Publié ! Le site sera à jour dans 1 à 2 minutes.", 5000);
+      render(); toast(DB ? "Publié ! Les joueurs voient les changements au prochain chargement." : "Publié ! Le site sera à jour dans 1 à 2 minutes.", 5000);
     }catch(e){
       btn.disabled = false; btn.textContent = "Publier sur le site";
       toast(e.message.startsWith("409") ? "Le fichier a changé entre-temps sur GitHub. Rechargez la page puis refaites vos modifications." : "Échec de la publication : " + e.message, 7000);
@@ -485,6 +530,10 @@ window.addEventListener("beforeunload", e=>{ if(Object.values(dirty).some(Boolea
 
 /* ---------- démarrage ---------- */
 (async()=>{
+  if(window.HQB && await HQB.ready() && HQB.user){
+    if(HQB.profile && HQB.profile.is_admin){ DB = true; await boot(); return; }
+    loginScreen(); return;
+  }
   const saved = store.get("hq_admin_token", null);
   if(saved){ try{ await login(saved); await boot(); return; }catch(e){ store.del("hq_admin_token"); loginScreen("Session expirée : " + e.message); return; } }
   loginScreen();
