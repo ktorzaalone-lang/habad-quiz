@@ -191,6 +191,14 @@ input.code{text-transform:uppercase;letter-spacing:.35em;font-weight:700;text-al
 .mode.hot .ic{background:color-mix(in srgb,var(--l4) 25%,var(--surface-2));color:#ff9d8f}
 .mode .ic.emo{font-size:1.35rem;line-height:1}
 .mode.custom{border-color:color-mix(in srgb,var(--c,var(--gold)) 45%,var(--line))}
+.account-bar{appearance:none;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px;border-radius:var(--r);border:1px dashed color-mix(in srgb,var(--gold) 55%,var(--line));background:transparent;color:var(--ink)}
+.account-bar.on{border-style:solid;border-color:var(--line);background:var(--surface)}
+.account-bar b{display:block;font-size:.95rem}.account-bar small{color:var(--muted);font-size:.78rem}
+.acc-ic{width:34px;height:34px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;color:var(--gold);flex:none}.acc-ic svg{width:18px;height:18px}
+.acc-av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none}.acc-av.lg{width:52px;height:52px}
+.btn.oauth{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#fff;font-weight:600}
+.btn.oauth.apple{background:#000;color:#fff;border-color:#444}
+.oauth-ic{width:20px;height:20px;display:inline-grid}.oauth-ic svg{width:20px;height:20px}
 .admin-link{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted)}
 .online-count{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:1.15rem}
 .live{width:10px;height:10px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent);animation:live 1.6s infinite}
@@ -408,6 +416,8 @@ body.home .tile{background:rgba(28,22,16,.86);backdrop-filter:blur(6px);-webkit-
   sp.addEventListener("click", close);
 })();
 </script>
+<script src="js/config.js"></script>
+<script src="js/backend.js"></script>
 <main id="app" aria-live="polite"><div class="loading">Chargement des questions…</div></main>
 
 <script>
@@ -449,6 +459,36 @@ function record(id, ok){
   const p = progress[id] || [0,0,0];
   p[0]++; if(ok) p[1]++; p[2] = ok ? 1 : 0;
   progress[id] = p; saveProgress();
+  if(window.HQB && HQB.user && Q[id]){ HQB.queueAnswer(Q[id][0], ok); cloudPush(); }
+}
+/* ---------- compte en ligne (Supabase) : la progression suit le joueur sur tous ses appareils ---------- */
+let cloudT = null;
+function cloudPushNow(){
+  if(!window.HQB || !HQB.user) return;
+  clearTimeout(cloudT);
+  const out = {}; for(const k in progress){ const q = Q[k]; if(q) out[q[0]] = progress[k]; }
+  HQB.updateProfile({xp:XP, best_streak:BEST_STREAK, days:DAYS, progress:out}).catch(e=>console.warn(e));
+}
+function cloudPush(){ if(!window.HQB || !HQB.user) return; clearTimeout(cloudT); cloudT = setTimeout(cloudPushNow, 3000); }
+function cloudMerge(){
+  const p = window.HQB && HQB.profile; if(!p) return;
+  XP = Math.max(XP, p.xp|0); store.set("hq_xp", XP);
+  BEST_STREAK = Math.max(BEST_STREAK, p.best_streak|0); store.set("hq_best", BEST_STREAK);
+  const d = p.days || {};
+  if(d.last && (!DAYS.last || d.last > DAYS.last || (d.last === DAYS.last && (d.n|0) > DAYS.n))){ DAYS = {last:d.last, n:d.n|0}; store.set("hq_days", DAYS); }
+  const byText = {}; Q.forEach((q,i)=>{ byText[q[0]] = i; });
+  const rp = p.progress || {};
+  for(const t in rp){ const i = byText[t]; if(i == null || !Array.isArray(rp[t])) continue; const l = progress[i]; if(!l || rp[t][0] > l[0]) progress[i] = rp[t]; }
+  saveProgress();
+  if(p.pseudo && (!myName || myName === "Joueur")){ myName = p.pseudo; store.set("hq_name", myName); }
+  cloudPushNow();
+}
+function multiGain(id, ok){
+  if(!ok || !Q[id]) return;
+  const gain = LEVEL_POINTS[Q[id][4]] || 10;
+  XP += gain; store.set("hq_xp", XP);
+  if(game) game.xp = (game.xp||0) + gain;
+  touchDay();
 }
 
 /* ---------- helpers ---------- */
@@ -474,6 +514,7 @@ const ICON = {
   redo:'<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/>',
   expert:'<path d="M12 2l2.4 5 5.6.8-4 3.9 1 5.5L12 14.6 7 17.2l1-5.5-4-3.9 5.6-.8z"/><path d="M8 22h8"/>',
   chev:'<path d="M9 6l6 6-6 6"/>',
+  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a4 4 0 0 1-4 4M7 5H4v2a4 4 0 0 0 4 4"/>',
   online:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'
 };
 let lastScreen = null;
@@ -686,6 +727,79 @@ function dailyId(){
   let hsh = 0; for(const c of today()) hsh = (hsh*31 + c.charCodeAt(0)) >>> 0;
   return all[hsh % all.length];
 }
+/* ---------- compte, connexion Google / Apple, classement ---------- */
+function accountBar(){
+  if(!window.HQB || !HQB.enabled) return null;
+  if(!HQB.user) return h("button",{class:"account-bar",onclick:accountScreen},
+    h("span",{class:"acc-ic","aria-hidden":"true"}, svg(ICON.solo)),
+    h("span",null, h("b",null,"Se connecter"), h("small",null,"Sauvegardez vos points et entrez au classement")));
+  const p = HQB.profile || {};
+  return h("button",{class:"account-bar on",onclick:accountScreen},
+    p.avatar_url ? h("img",{class:"acc-av",src:p.avatar_url,alt:"",referrerpolicy:"no-referrer"}) : h("span",{class:"acc-ic","aria-hidden":"true"}, svg(ICON.solo)),
+    h("span",null, h("b",null, p.pseudo || "Mon compte"), h("small",null, p.is_admin ? "Compte admin · progression sauvegardée" : "Progression sauvegardée en ligne")));
+}
+const GOOGLE_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const APPLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>';
+function accountScreen(){
+  if(!window.HQB || !HQB.enabled){ home(); return; }
+  if(!HQB.user){
+    const go = async (prov, btn)=>{
+      btn.disabled = true;
+      try{ const { error } = await HQB.signIn(prov); if(error) throw error; }
+      catch(e){ btn.disabled = false; toast(prov==="apple" ? "La connexion Apple n'est pas encore activée." : "Connexion impossible pour le moment."); }
+    };
+    let gb, ab;
+    render(header("Mon compte", home),
+      h("h2",null,"Connexion"),
+      h("p",{class:"muted"},"Connectez-vous pour garder vos points et votre progression sur tous vos appareils, et apparaître dans le classement."),
+      gb = h("button",{class:"btn oauth",onclick:()=>go("google", gb)}, h("span",{class:"oauth-ic"}), "Continuer avec Google"),
+      ab = h("button",{class:"btn oauth apple",onclick:()=>go("apple", ab)}, h("span",{class:"oauth-ic"}), "Continuer avec Apple"),
+      h("p",{class:"muted small"},"Seuls votre pseudo et vos points sont visibles par les autres joueurs. Votre adresse e-mail reste privée."));
+    gb.querySelector(".oauth-ic").innerHTML = GOOGLE_SVG; ab.querySelector(".oauth-ic").innerHTML = APPLE_SVG;
+    return;
+  }
+  const p = HQB.profile || {};
+  const nameIn = h("input",{type:"text",id:"pseudo",maxlength:"20",value:p.pseudo||"",autocomplete:"nickname"});
+  render(header("Mon compte", home),
+    h("div",{class:"card stack"},
+      h("div",{class:"row"},
+        p.avatar_url ? h("img",{class:"acc-av lg",src:p.avatar_url,alt:"",referrerpolicy:"no-referrer"}) : null,
+        h("div",null, h("b",null, p.pseudo || "Joueur"), h("div",{class:"muted small"}, HQB.user.email || ""))),
+      h("div",{class:"tiles3"},
+        h("div",{class:"card"}, h("b",null, XP.toLocaleString("fr-FR")), h("span",{class:"muted small"},"points")),
+        h("div",{class:"card"}, h("b",null, RANKS[rankOf(XP)].n), h("span",{class:"muted small"},"rang")),
+        h("div",{class:"card"}, h("b",null, String(BEST_STREAK)), h("span",{class:"muted small"},"meilleure série")))),
+    h("label",{class:"label",for:"pseudo"},"Pseudo affiché dans le classement"),
+    h("div",{class:"row"}, nameIn, h("button",{class:"btn primary",onclick:async()=>{
+      const n = cleanName(nameIn.value); if(!n){ toast("Pseudo invalide."); return; }
+      try{ await HQB.updateProfile({pseudo:n}); myName = n; store.set("hq_name", n); toast("Pseudo enregistré"); accountScreen(); }
+      catch(e){ toast("Impossible d'enregistrer le pseudo."); }
+    }},"Enregistrer")),
+    h("button",{class:"btn",onclick:leaderboardScreen},"Voir le classement"),
+    p.is_admin ? h("a",{class:"btn",href:"admin.html"},"Ouvrir l'espace admin") : null,
+    h("div",{class:"spacer"}),
+    h("button",{class:"btn ghost",onclick:async()=>{ cloudPushNow(); await HQB.signOut(); home(); }},"Se déconnecter"));
+}
+let lbPeriod = "week";
+async function leaderboardScreen(){
+  if(!window.HQB || !HQB.enabled){ home(); return; }
+  const box = h("div",{class:"players"}, h("p",{class:"muted"},"Chargement du classement…"));
+  render(header("Classement", home),
+    h("h2",null,"Classement"),
+    chipGroup([{v:"week",l:"Cette semaine"},{v:"all",l:"Depuis toujours"}], lbPeriod, v=>{ lbPeriod = v; leaderboardScreen(); }),
+    box,
+    HQB.user ? null : h("button",{class:"btn primary",onclick:accountScreen},"Se connecter pour apparaître ici"));
+  try{
+    const rows = await HQB.leaderboard(lbPeriod);
+    const me = HQB.user && HQB.user.id;
+    box.replaceChildren(...(rows.length ? rows.map(r=>h("div",{class:"player"+(r.user_id===me?" me":"")},
+      h("div",{class:"row"}, h("span",{class:"rk"}, String(r.rank)),
+        r.avatar_url ? h("img",{class:"acc-av",src:r.avatar_url,alt:"",referrerpolicy:"no-referrer"}) : null,
+        h("span",null, r.pseudo + (r.user_id===me?" (vous)":""))),
+      h("b",null, Number(r.points).toLocaleString("fr-FR")+" pts"))) : [h("p",{class:"muted"}, lbPeriod==="week" ? "Personne n'a encore joué cette semaine. À vous de commencer !" : "Le classement est encore vide.")]));
+  }catch(e){ box.replaceChildren(h("p",{class:"muted"},"Le classement n'a pas pu être chargé. Vérifiez votre connexion.")); }
+}
+
 /* modes créés depuis l'espace admin : data/modes.json */
 let MODES = [];
 function modeIds(m){
@@ -718,6 +832,7 @@ function home(){
       h("p",{class:"muted"}, `${NMAIN.toLocaleString("fr-FR")} questions sur le Rabbi, les Rabbeim, la 'hassidout, les coutumes et l'histoire de Habad.`)),
     h("div",{class:"home-grid"},
       h("div",{class:"stack"},
+        accountBar(),
         rankCard(),
         statChips(),
         h("button",{class:"cta",onclick:()=>startSolo(quickIds(10),"Partie rapide")},
@@ -732,6 +847,7 @@ function home(){
           modeCard(ICON.multi, "Multijoueur", "Salon privé avec un code", multiHome),
           ...MODES.filter(m=>m && m.on!==false && m.name).map(m=>customModeCard(m)),
           mistakes ? modeCard(ICON.redo, "Mes erreurs", `${mistakes} à retravailler`, ()=>startSolo(shuffle(Object.keys(progress).filter(k=>progress[k][2]===0).map(Number)).slice(0,20),"Mes erreurs")) : null,
+          window.HQB && HQB.enabled ? modeCard(ICON.trophy, "Classement", "Les meilleurs joueurs", leaderboardScreen) : null,
           modeCard(ICON.stats, "Progression", "Mes résultats par thème", statsScreen)),
         dq ? h("button",{class:"daily",onclick:()=>{ store.set("hq_daily", today()); startSolo([did],"Question du jour"); }},
           h("span",{class:"daily-tag"}, dDone ? "Question du jour · faite" : "Question du jour"),
@@ -978,6 +1094,7 @@ function startSolo(ids, title, opt){
     const good = answers.filter(a=>a.ok).length;
     const pct = Math.round(good/answers.length*100);
     const gained = XP - xpStart, rankNow = rankOf(XP);
+    if(window.HQB && HQB.user){ HQB.saveGame({mode:title, score:gained, correct:good, total:answers.length}); HQB.flushAnswers(); cloudPushNow(); }
     const R = 52, C = 2*Math.PI*R;
     const ring = h("div",{class:"ring"});
     ring.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="ring-bg"/><circle cx="60" cy="60" r="${R}" class="ring-fg" style="stroke-dasharray:${C};stroke-dashoffset:${C};--to:${C*(1-pct/100)}"/></svg>`;
@@ -1119,13 +1236,13 @@ async function findMatch(k, tries){
   render(header("En ligne", ()=>{ matchToken++; onlineHome(); }),
     h("div",{class:"searching"}, h("div",{class:"radar","aria-hidden":"true"}), h("h2",null,"Recherche de joueurs…"), h("p",{class:"muted"},`Salon public n° ${k}`)));
   const fail = ()=>{ if(token!==matchToken) return; render(header("En ligne", onlineHome), h("h2",null,"Connexion impossible"), h("p",{class:"muted"},"Impossible de rejoindre le jeu en ligne. Vérifiez votre connexion et réessayez."), h("button",{class:"btn primary",onclick:()=>findMatch(1)},"Réessayer")); };
-  try{ await loadPeer(); }catch(e){ return fail(); }
   let r = null, isHost = false;
-  try{ r = await peerRoom(code, false); }
+  myPresencePending = {r:"p", nm:myName};
+  try{ r = await openRoom(code, false); }
   catch(e){
     if(token!==matchToken) return;
     if(!e || e.message!=="nohost") return fail();
-    try{ r = await peerRoom(code, true); isHost = true; }
+    try{ r = await openRoom(code, true); isHost = true; }
     catch(e2){
       if(token!==matchToken) return;
       if(e2 && e2.message==="taken") return (tries||0) < 2 ? findMatch(k, (tries||0)+1) : findMatch(k+1);
@@ -1148,6 +1265,73 @@ function hostTheme(){
     onGo:()=>{ store.set("hq_host",hostOpts); joinGame(newCode(), true); }});
 }
 
+/* salon de jeu : serveur temps réel Supabase si le back-end est configuré, sinon PeerJS (pair à pair) */
+async function openRoom(code, isHost){
+  if(window.HQB && HQB.enabled) return supaRoom(code, isHost);
+  await loadPeer();
+  return peerRoom(code, isHost);
+}
+function supaRoom(code, isHost){
+  // Même interface que peerRoom : l'hôte reste le chef de la partie, le serveur relaie les messages.
+  return new Promise((resolve, reject)=>{
+    const sb = HQB.sb, me = "u" + Math.random().toString(36).slice(2,11), at = Date.now();
+    const ch = sb.channel("hq-room-" + code.toLowerCase(), {config:{broadcast:{self:false}, presence:{key:me}}});
+    const conns = {}; let hostKey = null, peersCb = null, lastSt = null, done = false, settled = false;
+    const myPresence = {...(isHost ? {} : (myPresencePending || {}))};
+    const snapshot = ()=>{ const list = [{peer:me, sameTab:true, presence:{...myPresence}}]; for(const id in conns) list.push({peer:id, sameTab:false, presence:conns[id]}); return list; };
+    const emit = ()=>{ if(peersCb) peersCb({peers:snapshot()}); };
+    const send = payload => ch.send({type:"broadcast", event:"m", payload:{...payload, from:me}});
+    const quit = ()=>{ done = true; try{ sb.removeChannel(ch); }catch(e){} };
+    const api = {
+      presence(patch){
+        for(const k in patch){ if(patch[k]===null) delete myPresence[k]; else myPresence[k] = patch[k]; }
+        if(isHost){ if(patch.st){ lastSt = patch.st; send({t:"st", st:patch.st}); } }
+        else if(hostKey) send({t:"p", to:hostKey, patch});
+        return Promise.resolve();
+      },
+      onPeers(cb){ peersCb = cb; setTimeout(emit,0); return ()=>{ peersCb = null; }; },
+      leave(){ quit(); return Promise.resolve(); }
+    };
+    const hosts = ()=>{ const st = ch.presenceState(), out = []; for(const k in st){ const m = st[k] && st[k][0]; if(m && m.role==="h") out.push({k, at:m.at}); } return out.sort((a,b)=> a.at-b.at || (a.k<b.k?-1:1)); };
+    ch.on("broadcast", {event:"m"}, ({payload:m})=>{
+      if(!m || done) return;
+      if(isHost){
+        if(m.t==="p" && m.to===me){
+          const isNew = !conns[m.from], pr = {...(conns[m.from]||{})};
+          for(const k in m.patch){ if(m.patch[k]===null) delete pr[k]; else pr[k] = m.patch[k]; }
+          conns[m.from] = pr;
+          if(isNew && lastSt) send({t:"st", st:lastSt});
+          emit();
+        }
+      } else if(m.t==="st" && m.from===hostKey && game && !game.isHost){
+        game.hostPeer = hostKey;
+        if(!game.st || m.st.v!==game.st.v){ game.st = m.st; playerRender(); }
+      }
+    });
+    ch.on("presence", {event:"leave"}, ({key})=>{
+      if(done) return;
+      if(isHost){ if(conns[key]){ delete conns[key]; emit(); } }
+      else if(key===hostKey && settled && game && !game.isHost) hostGone();
+    });
+    const t0 = setTimeout(()=>{ if(!settled){ quit(); reject(new Error("net")); } }, 12000);
+    ch.subscribe(async status=>{
+      if(status==="SUBSCRIBED"){
+        try{ await ch.track(isHost ? {role:"h", at} : {role:"p"}); }catch(e){}
+        setTimeout(()=>{
+          if(done || settled) return;
+          const hs = hosts();
+          if(isHost){
+            if(hs[0] && hs[0].k!==me){ clearTimeout(t0); quit(); reject(new Error("taken")); return; }
+          } else {
+            if(!hs.length){ clearTimeout(t0); quit(); reject(new Error("nohost")); return; }
+            hostKey = hs[0].k; send({t:"p", to:hostKey, patch:{...myPresence}});
+          }
+          settled = true; clearTimeout(t0); resolve(api);
+        }, 1500);
+      } else if((status==="CHANNEL_ERROR" || status==="TIMED_OUT") && !settled){ clearTimeout(t0); quit(); reject(new Error("net")); }
+    });
+  });
+}
 function loadPeer(){
   if(window.Peer) return Promise.resolve();
   return new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"; s.onload=ok; s.onerror=ko; document.head.append(s); });
@@ -1207,9 +1391,8 @@ async function joinGame(code, isHost){
   try{
     if(roomNS) r = await roomNS.join("hq-" + code.toLowerCase());
     else {
-      await loadPeer();
       if(!isHost) myPresencePending = {r:"p", nm:myName};
-      r = await peerRoom(code, isHost);
+      r = await openRoom(code, isHost);
     }
   }
   catch(e){
@@ -1305,7 +1488,7 @@ function hostAnswer(k){ // the host plays too
   const pl = g.players[g.myPeer] || (g.players[g.myPeer] = {nm:myName, s:0, ans:{}, on:true});
   if(pl.ans[g.i]!=null) return;
   hostScore(pl, k, Date.now() - g.qStart);
-  record(g.ids[g.i], pl.ans[g.i].ok);
+  record(g.ids[g.i], pl.ans[g.i].ok); multiGain(g.ids[g.i], pl.ans[g.i].ok);
   hostPublish();
 }
 function hostStart(){
@@ -1334,7 +1517,7 @@ function hostTick(){
     if(!g.nextAt) g.nextAt = now + 15000;
     const rem = Math.max(0, Math.ceil((g.nextAt-now)/1000));
     if(rem !== g.lastNext){ g.lastNext = rem; hostPublish(); }
-    if(now >= g.nextAt){ g.nextAt = 0; g.ids = pubIds(); g.phase = "lobby"; g.i = -1; for(const k in g.players){ g.players[k].s = 0; g.players[k].ans = {}; } hostPublish(); }
+    if(now >= g.nextAt){ g.nextAt = 0; g.saved = false; g.xp = 0; g.ids = pubIds(); g.phase = "lobby"; g.i = -1; for(const k in g.players){ g.players[k].s = 0; g.players[k].ans = {}; } hostPublish(); }
     return;
   }
   if(g.phase === "q"){
@@ -1412,7 +1595,7 @@ function playerRender(){
     }});
   if(st.ph === "rv"){
     [...v.opts.children].forEach((b,j)=>{ if(j===st.c) b.classList.add("ok"); else if(j===chosen) b.classList.add("ko"); });
-    if(!g.isHost && g.recorded !== st.i && chosen!=null){ g.recorded = st.i; record(id, chosen===st.c); }
+    if(!g.isHost && g.recorded !== st.i && chosen!=null){ g.recorded = st.i; record(id, chosen===st.c); multiGain(id, chosen===st.c); }
   }
   const info = st.ph==="rv"
     ? h("div",{class:"feedback"+(chosen===st.c?"":" bad")}, h("b",null, chosen==null ? `Temps écoulé. La bonne réponse était : ${q[1][q[2]]}` : chosen===st.c ? "Bonne réponse" : `Réponse incorrecte. La bonne réponse était : ${q[1][q[2]]}`), srcLine(q[3]))
@@ -1457,6 +1640,12 @@ function lobbyView(st){
 }
 function endView(st){
   const g = game;
+  if(window.HQB && HQB.user && !g.saved){
+    g.saved = true;
+    const mine = st.sc.find(s=>s[0]===g.myPeer);
+    HQB.saveGame({mode: g.pub ? "En ligne" : "Multijoueur", score: g.xp||0, correct: Math.round((g.xp||0)/15), total: st.n});
+    HQB.flushAnswers(); cloudPushNow();
+  }
   const winner = st.sc[0];
   const myRank = st.sc.findIndex(s=>s[0]===g.myPeer);
   render(
@@ -1486,8 +1675,14 @@ Promise.all([
   fetch("data/fetes.json").then(r=> r.ok ? r.json() : []).catch(()=>[]),
   fetch("data/photos.json").then(r=> r.ok ? r.json() : []).catch(()=>[]),
   fetch("data/explications.json").then(r=> r.ok ? r.json() : {}).catch(()=>({})),
-  fetch("data/modes.json").then(r=> r.ok ? r.json() : []).catch(()=>[])
-]).then(([data, fetes, photos, expl, modes])=>{
+  fetch("data/modes.json").then(r=> r.ok ? r.json() : []).catch(()=>[]),
+  (window.HQB ? HQB.ready() : Promise.resolve(false))
+    .then(ok=> ok ? HQB.loadContent(["questions","fetes","modes"]) : {}).catch(()=>({}))
+]).then(([data, fetes, photos, expl, modes, remote])=>{
+  // contenu publié depuis l'espace admin (base de données) : il remplace les fichiers JSON
+  if(remote && Array.isArray(remote.questions) && remote.questions.length) data = remote.questions;
+  if(remote && Array.isArray(remote.fetes)) fetes = remote.fetes;
+  if(remote && Array.isArray(remote.modes)) modes = remote.modes;
   MODES = Array.isArray(modes) ? modes : [];
   EXPL = expl && typeof expl === "object" ? expl : {};
   PHOTOS = Array.isArray(photos) ? photos : [];
@@ -1496,7 +1691,11 @@ Promise.all([
   const order = ["Les 7 Rabbeim","Philosophie & Textes","Minhaguim & Coutumes","Histoire & Dates","Histoire & Lieux","Mivtsaim & Campagnes","Institutions & Rayonnement","Nigounim & Figures"];
   const seen = [...new Set(data.map(q=>q[5]))];
   CATS = order.filter(c=>seen.includes(c)).concat(seen.filter(c=>!order.includes(c)));
-  return loadProgress().then(()=>home());
+  return loadProgress().then(()=>{
+    if(window.HQB && HQB.user) cloudMerge();
+    if(window.HQB) HQB.onAuth(user=>{ if(user) cloudMerge(); if(!game) home(); });
+    home();
+  });
 }).catch(()=>{
   render(h("h2",null,"Les questions n'ont pas pu être chargées"), h("p",{class:"muted"},"Vérifiez votre connexion puis rechargez la page."), h("button",{class:"btn primary",onclick:()=>location.reload()},"Recharger"));
 });
